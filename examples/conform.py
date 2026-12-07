@@ -1,27 +1,7 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Example OTIO script that reads a timeline and then relinks clips
 to movie files found in a given folder, based on matching clip names to filenames.
@@ -92,7 +72,7 @@ def _find_matching_media(name, folder):
     # shot = asset_database.find_shot(clip.metadata['mystudio']['shotID'])
     # new_media = shot.latest_render(format='mov')
 
-    matches = glob.glob("{0}/{1}.*".format(folder, name))
+    matches = glob.glob(f"{folder}/{name}.*")
     matches = list(map(os.path.abspath, matches))
 
     if not matches:
@@ -102,7 +82,7 @@ def _find_matching_media(name, folder):
         return matches[0]
     else:
         print(
-            "WARNING: {0} matches found for clip '{1}', using '{2}'".format(
+            "WARNING: {} matches found for clip '{}', using '{}'".format(
                 len(matches),
                 name,
                 matches[0]
@@ -119,7 +99,7 @@ def _conform_timeline(timeline, folder):
 
     count = 0
 
-    for clip in timeline.each_clip():
+    for clip in timeline.find_clips():
         # look for a media file that matches the clip's name
         new_path = _find_matching_media(clip.name, folder)
 
@@ -143,12 +123,12 @@ def main():
 
     timeline = otio.adapters.read_from_file(args.input)
     count = _conform_timeline(timeline, args.folder)
-    print("Relinked {0} clips to new media.".format(count))
+    print(f"Relinked {count} clips to new media.")
     otio.adapters.write_to_file(timeline, args.output)
     print(
         "Saved {} with {} clips.".format(
             args.output,
-            len(list(timeline.each_clip()))
+            len(list(timeline.find_clips()))
         )
     )
 

@@ -25,7 +25,6 @@ changes.  If it needs to be updated and this file regenerated, run:
 ### Adapter.1
 
 parameters:
-- *execution_scope*
 - *filepath*
 - *name*
 - *suffixes*
@@ -41,6 +40,7 @@ parameters:
 ### Composition.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -51,6 +51,7 @@ parameters:
 ### Item.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -61,6 +62,7 @@ parameters:
 ### MediaReference.1
 
 parameters:
+- *available_image_bounds*
 - *available_range*
 - *metadata*
 - *name*
@@ -76,7 +78,6 @@ parameters:
 ### HookScript.1
 
 parameters:
-- *execution_scope*
 - *filepath*
 - *name*
 
@@ -85,7 +86,6 @@ parameters:
 ### MediaLinker.1
 
 parameters:
-- *execution_scope*
 - *filepath*
 - *name*
 
@@ -120,37 +120,50 @@ parameters:
 - *hooks*
 - *media_linkers*
 - *schemadefs*
+- *version_manifests*
 
 ### SerializableObject.1
 
 parameters:
-- *execution_scope*
 - *filepath*
 - *name*
 
 ## Module: opentimelineio.schema
 
-### Clip.1
+### Clip.2
 
 parameters:
+- *active_media_reference_key*
+- *color*
 - *effects*
 - *enabled*
 - *markers*
-- *media_reference*
+- *media_references*
 - *metadata*
 - *name*
 - *source_range*
+
+### Color.1
+
+parameters:
+- *a*
+- *b*
+- *g*
+- *name*
+- *r*
 
 ### Effect.1
 
 parameters:
 - *effect_name*
+- *enabled*
 - *metadata*
 - *name*
 
 ### ExternalReference.1
 
 parameters:
+- *available_image_bounds*
 - *available_range*
 - *metadata*
 - *name*
@@ -160,6 +173,7 @@ parameters:
 
 parameters:
 - *effect_name*
+- *enabled*
 - *metadata*
 - *name*
 - *time_scalar*
@@ -167,6 +181,7 @@ parameters:
 ### Gap.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -177,6 +192,7 @@ parameters:
 ### GeneratorReference.1
 
 parameters:
+- *available_image_bounds*
 - *available_range*
 - *generator_kind*
 - *metadata*
@@ -186,6 +202,7 @@ parameters:
 ### ImageSequenceReference.1
 
 parameters:
+- *available_image_bounds*
 - *available_range*
 - *frame_step*
 - *frame_zero_padding*
@@ -202,14 +219,16 @@ parameters:
 
 parameters:
 - *effect_name*
+- *enabled*
 - *metadata*
 - *name*
 - *time_scalar*
 
-### Marker.2
+### Marker.3
 
 parameters:
 - *color*
+- *comment*
 - *marked_range*
 - *metadata*
 - *name*
@@ -217,6 +236,7 @@ parameters:
 ### MissingReference.1
 
 parameters:
+- *available_image_bounds*
 - *available_range*
 - *metadata*
 - *name*
@@ -230,6 +250,7 @@ parameters:
 ### Stack.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -241,6 +262,7 @@ parameters:
 
 parameters:
 - *effect_name*
+- *enabled*
 - *metadata*
 - *name*
 
@@ -255,6 +277,7 @@ parameters:
 ### Track.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *kind*
@@ -266,6 +289,7 @@ parameters:
 ### Transition.1
 
 parameters:
+- *enabled*
 - *in_offset*
 - *metadata*
 - *name*
@@ -275,6 +299,5 @@ parameters:
 ### SchemaDef.1
 
 parameters:
-- *execution_scope*
 - *filepath*
 - *name*

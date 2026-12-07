@@ -1,60 +1,38 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
-"""Utilities for conversion between urls and file paths"""
+"""Utilities for conversion between URLs and file paths."""
 
 import os
+import urllib.parse
+import pathlib
 
-try:
-    # Python 2.7
-    import urlparse
-    import urllib
-except ImportError:
-    # Python 3
-    import urllib.parse as urlparse
-    from urllib import request as urllib
-
-try:
-    import pathlib
-except ImportError:
-    import pathlib2 as pathlib
+from ._otio import bundle
 
 
 def url_from_filepath(fpath):
-    """convert a filesystem path to an url in a portable way using / path sep"""
+    """Convert a filesystem path to a URL in a portable way.
+
+    ensures that `fpath` conforms to the following pattern:
+        * if it is an absolute path, "file:///path/to/thing"
+        * if it is a relative path, "path/to/thing"
+
+    In other words, if you pass in:
+        * "/var/tmp/thing.otio" -> "file:///var/tmp/thing.otio"
+        * "tmp/thing.otio" -> "tmp/thing.otio"
+    """
 
     try:
         # appears to handle absolute windows paths better, which are absolute
         # and start with a drive letter.
-        return urlparse.unquote(pathlib.Path(fpath).as_uri())
+        return urllib.parse.unquote(pathlib.PurePath(fpath).as_uri())
     except ValueError:
         # scheme is "file" for absolute paths, else ""
         scheme = "file" if os.path.isabs(fpath) else ""
 
         # handles relative paths
-        return urlparse.urlunparse(
-            urlparse.ParseResult(
+        return urllib.parse.urlunparse(
+            urllib.parse.ParseResult(
                 scheme=scheme,
                 path=fpath,
                 netloc="",
@@ -66,6 +44,18 @@ def url_from_filepath(fpath):
 
 
 def filepath_from_url(urlstr):
-    """ Take a url and return a filepath """
-    parsed_result = urlparse.urlparse(urlstr)
-    return urllib.url2pathname(parsed_result.path)
+    """
+    Take a URL and return a filepath.
+
+    Handles URLs encoded per `RFC 3986`_, Windows drive letters
+    (``file://C:/...``), UNC paths (``file://host/share/...``), and the
+    ``file://localhost/...`` variant.
+
+    Returns the input unchanged if it cannot be converted.
+
+    .. _RFC 3986: https://tools.ietf.org/html/rfc3986#section-2.1
+    """
+    result = bundle.file_from_url(urlstr)
+    if result is None:
+        return urlstr
+    return result

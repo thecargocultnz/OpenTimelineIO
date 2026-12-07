@@ -1,14 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #pragma once
 
+#include "opentimelineio/export.h"
 #include "opentimelineio/version.h"
 #include <string>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 class SerializableObject;
 
-struct ErrorStatus
+/// @brief This struct represents the return status of a function.
+struct OTIO_API_TYPE ErrorStatus
 {
+    /// @brief This enumeration represents the possible outcomes.
     enum Outcome
     {
         OK = 0,
@@ -35,14 +41,20 @@ struct ErrorStatus
         INVALID_TIME_RANGE,
         OBJECT_WITHOUT_DURATION,
         CANNOT_TRIM_TRANSITION,
-        OBJECT_CYCLE
+        OBJECT_CYCLE,
+        CANNOT_COMPUTE_BOUNDS,
+        MEDIA_REFERENCES_DO_NOT_CONTAIN_ACTIVE_KEY,
+        MEDIA_REFERENCES_CONTAIN_EMPTY_KEY,
+        NOT_A_GAP
     };
 
+    /// @brief Construct a new status with no error.
     ErrorStatus()
         : outcome(OK)
         , object_details(nullptr)
     {}
 
+    /// @brief Construct a new status with the given outcome.
     ErrorStatus(Outcome in_outcome)
         : outcome(in_outcome)
         , details(outcome_to_string(in_outcome))
@@ -50,6 +62,7 @@ struct ErrorStatus
         , object_details(nullptr)
     {}
 
+    /// @brief Construct a new status with the given outcome, details, and object.
     ErrorStatus(
         Outcome                   in_outcome,
         std::string const&        in_details,
@@ -60,32 +73,41 @@ struct ErrorStatus
         , object_details(object)
     {}
 
+    /// @brief Copy operator.
     ErrorStatus& operator=(Outcome in_outcome)
     {
         *this = ErrorStatus(in_outcome);
         return *this;
     }
 
-    Outcome                   outcome;
-    std::string               details;
-    std::string               full_description;
+    /// @brief The outcome of the function.
+    Outcome outcome;
+
+    /// @brief A human readable string that provides details about the outcome.
+    std::string details;
+
+    /// @brief A human readable string that provides the full description of the status.
+    std::string full_description;
+
+    /// @brief The object related to the status.
     SerializableObject const* object_details;
 
-    static std::string outcome_to_string(Outcome);
+    //! @brief Return a human readable string for the given outcome.
+    static OTIO_API std::string outcome_to_string(Outcome);
 };
 
-// Check whether the given ErrorStatus is an error.
-constexpr bool
+/// @brief Check whether the given ErrorStatus is an error.
+OTIO_API constexpr bool
 is_error(const ErrorStatus& es) noexcept
 {
     return ErrorStatus::Outcome::OK != es.outcome;
 }
 
-// Check whether the given ErrorStatus* is non-null and an error.
-constexpr bool
+/// @brief Check whether the given ErrorStatus* is non-null and an error.
+OTIO_API constexpr bool
 is_error(const ErrorStatus* es) noexcept
 {
     return es && ErrorStatus::Outcome::OK != es->outcome;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

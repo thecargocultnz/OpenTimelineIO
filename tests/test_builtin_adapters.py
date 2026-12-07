@@ -1,26 +1,5 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Test builtin adapters."""
 
@@ -34,17 +13,12 @@ from opentimelineio.adapters import (
     otio_json,
 )
 
-# handle python2 vs python3 difference
-try:
-    from tempfile import TemporaryDirectory  # noqa: F401
-    import tempfile
-except ImportError:
-    # XXX: python2.7 only
-    from backports import tempfile
+import pathlib
+import tempfile
 
 
 SAMPLE_DATA_DIR = os.path.join(os.path.dirname(__file__), "sample_data")
-SCREENING_EXAMPLE_PATH = os.path.join(SAMPLE_DATA_DIR, "screening_example.edl")
+SCREENING_EXAMPLE_PATH = os.path.join(SAMPLE_DATA_DIR, "screening_example.otio")
 
 
 class BuiltInAdapterTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
@@ -86,8 +60,17 @@ class BuiltInAdapterTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
             temp_file = os.path.join(temp_dir, "test_disk_vs_string.otio")
             otio.adapters.write_to_file(timeline, temp_file)
             in_memory = otio.adapters.write_to_string(timeline, 'otio_json')
-            with open(temp_file, 'r') as f:
+            with open(temp_file) as f:
                 on_disk = f.read()
+
+            self.maxDiff = None
+
+            # for debugging
+            # with open("/var/tmp/in_memory.otio", "w") as fo:
+            #     fo.write(in_memory)
+            #
+            # with open("/var/tmp/on_disk.otio", "w") as fo:
+            #     fo.write(on_disk)
 
             self.assertEqual(in_memory, on_disk)
 
@@ -107,6 +90,14 @@ class BuiltInAdapterTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
 
         test_str = otio.adapters.write_to_string(tl)
         self.assertJsonEqual(tl, otio.adapters.read_from_string(test_str))
+
+    def test_otio_pathlib_filepath(self):
+        """Tests reading / writing with a filepath that's a Path object."""
+        tl = otio.adapters.read_from_file(pathlib.Path(SCREENING_EXAMPLE_PATH))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tmp_path = pathlib.Path(temp_dir) / "tmp_pathlib.otio"
+            otio.adapters.write_to_file(input_otio=tl, filepath=tmp_path)
+            self.assertJsonEqual(tl, otio.adapters.read_from_file(filepath=tmp_path))
 
 
 if __name__ == '__main__':

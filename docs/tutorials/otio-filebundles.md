@@ -2,89 +2,233 @@
 
 ## Overview
 
-This document describes OpenTimelineIO's file bundle formats, otiod and otioz.  The intent is that they make it easier to package and send or archive OpenTimelineIO data and associated media.
+This document describes OpenTimelineIO's file bundle formats, `otiod` and `otioz`, and how to read and write them from Python and C++.
 
-## Source Timeline
+The OTIOZ/D File Bundle formats package OpenTimelineIO data and associated media into a single file.  This can be useful for sending, archiving and interchange of a single unit that collects cut information and media together.
 
-For creating otio bundles, an OTIO file is used as input, whose media references are composed only of `ExternalReference` that have a target_url field pointing at a media file with a unique basename, because file bundles have a flat namespace for media.  For example, if there are media references that point at:
+## OTIOZ/D File Bundle Format Details
+
+There are two encodings for OTIO file bundles, OTIOZ and OTIOD.  OTIOD is an encoding in the file system that uses a directory hierarchy of files.  OTIOZ is the identical structure packed into a single .zip file.  Both contain a content.otio entry at the top level which contains the cut information for the bundle.
+
+### Structure
+
+File bundles have a consistent structure:
+
+OTIOD:
+
+```
+something.otiod (directory)
+├── content.otio (file)
+├── version.txt (file)
+└── media (directory)
+    ├── media1 (file)
+    ├── media2 (file)
+    └── media3 (file)
+```
+
+OTIOZ (encoded in a zipfile):
+
+```
+something.otioz (zipfile)
+├── content.otio (compressed file)
+├── version.txt (compressed file)
+└── media (directory)
+    ├── media1 (uncompressed file)
+    ├── media2 (uncompressed file)
+    ├── media3 (uncompressed file)
+    └── ...    (uncompressed files)
+```
+
+The media files in an OTIOZ are stored without compression, so an application can read them directly from the zipfile without extracting it first.  Paths inside an OTIOZ always use the unix style separator (`/`), so a bundle created on one platform can be read on any other.
+
+### content.otio file
+
+This is an OpenTimelineIO file whose media references are one of:
+
+- `ExternalReference`s with a `target_url` that is a relative path into the `media` directory, such as `media/shot1.mov`.
+- `ImageSequenceReference`s with a `target_url_base` of `media/`.
+- `MissingReference`s.
+
+Clips with multiple media references have all of their references bundled.
+
+### version.txt file
+
+This file encodes the bundle version, with no other text, in the form:
+
+```
+1.0.0
+```
+
+OTIOD bundles written before the C++ implementation do not have a `version.txt` file; they can still be read.
+
+### "media" Directory
+
+The `media` directory contains all the media files that the media references in the `content.otio` point at, in a flat structure.  Each image of an image sequence is a separate file in the directory.  Media files can be encoded in whichever codec/container the user wishes (otio is unable to decode or encode the media files).
+
+Because the directory is flat, each media file must have a unique basename.  Basenames are compared without regard to case, so that a bundle can be extracted on a case insensitive file system.  See [Unique Basenames](#unique-basenames) below.
+
+## Reading Bundles
+
+When a bundle is read, only the `content.otio` file is read and parsed by default.
+
+For example, to get some stats of the timeline (not the media) of an otioz file, you can run:
+
+`otiostat something.otioz`
+
+Because this will _only_ read the `content.otio` from the bundle, it is usually a fast operation to run. None of the media is decoded or unzipped during this process.
+
+### Read Options
+
+The adapters take these optional arguments:
+
+- `extract_to_directory` (OTIOZ only): extract the contents of the bundle into this directory, which must not already exist.
+- `absolute_media_reference_paths` (OTIOD only): convert the media references in the bundle to absolute paths.  Default is `False`.
+
+### Read Example
+
+Extract the contents of the bundle and convert to an rv playlist:
+
+`otioconvert -i /var/tmp/some_file.otioz -a extract_to_directory=/var/tmp/example_directory -o /var/tmp/example_directory/some_file.rv`
+
+## Writing Bundles
+
+### Source Timeline Constraints
+
+When a bundle is written, the media that the source timeline references is copied into the bundle.  There are some constraints on the source timeline.
+
+#### Unique Basenames
+
+Because file bundles have a flat namespace for media, the media references in the source timeline must point at media files with unique basenames.
+
+For example, if there are media references that point at:
 
 `/project_a/academy_leader.mov`
 
 and:
 
-`/project_b/academy_leader.mov`
+`/project_b/Academy_Leader.mov`
 
-Because the basename of both files is `academy_leader.mov`, this will be an error.  The adapters have different policies for how to handle media references.  See below for more information.
+Because the basenames of both files are the same, ignoring case, this will be an error.  Media references that point at the same file are fine; the file is only copied once.
 
-### URL Format
+#### Media Reference URLs
 
-The file bundle adapters expect the `target_url` field of the `media_reference` to be in one of two forms (as produced by python's urlparse library):
+The `target_url` of an `ExternalReference` (and the `target_url_base` of an `ImageSequenceReference`) can be:
 
-- absolute path:  "file:///path/to/some/file" (encodes "/path/to/some/file")
-- relative path: "path/to/some/file" (assumes the path is relative to the current working directory when invoking the adapter).
+- A file URL: `file:///path/to/some/file`.  Percent encoded characters (`%20`), Windows drive letters (`file:///C:/path`) and UNC paths (`file://host/share/path`) are supported.
+- A path: `/path/to/some/file` or `path/to/some/file`.
 
-## Structure
+Relative paths are resolved against the `relative_media_base_dir` option if it is given, otherwise against the current working directory.
 
-File bundles, regardless of how they're encoded, have a consistent structure:
+URLs with other schemes, such as `http://`, are not files, and are handled by the media reference policy.
 
-- something.otioz (or .otiod)
-    - content.otio
-    - version.txt
-    - media
-        - media1
-        - media2
-        - media3
+### Write Options
 
+The adapters take these optional arguments:
 
-### content.otio file
+- `relative_media_base_dir`: the directory that relative media paths are resolved against.
+- `media_policy`: the media reference policy, see below.
+- `dryrun`: check the timeline against the media reference policy, and return the total size in bytes of the files that would be written, without writing the bundle.
+- `target_schema_versions`: write `content.otio` at older schema versions, see below.
 
-This is a normal OpenTimelineIO whose media references are either ExternalReferences with relative target_urls pointing into the `media` directory or `MissingReference`.
+### Media Reference Policy
 
-### version.txt file
+The media reference policy decides what happens to media references that are not files.  The policies are:
 
-This file encodes the otioz version of the file, in the form 1.0.0.
+- `error_if_not_file` (default): writing the bundle is an error.
+- `missing_if_not_file`: the media reference is replaced with a `MissingReference`.
+- `all_missing`: all media references are replaced with `MissingReference`s, and no media is put into the bundle.
 
-### Media Directory
+A `MissingReference` that replaces a media reference keeps the original metadata, and adds `missing_reference_because` and `original_target_url` entries.  Media references that are already `MissingReference`s are left as they are, and are not an error.
 
-The media directory contains all the media files in a flat structure.  They must have unique basenames, but can be encoded in whichever codec/container the user wishes (otio is unable to decode or encode the media files).
+To use this argument with `otioconvert` from the commandline, you can use the `-A` flag with the argument name `media_policy`:
 
-## Read Behavior
+```
+otioconvert -i <some_file> -o path/to/output_file.otioz -A media_policy="all_missing"
+```
 
-When a bundle is read from disk, the `content.otio` file is extracted from the bundle and returned.  For example, to view the timeline (not the media) of an otioz file in `otioview`, you can run:
+The names used by earlier versions of OTIO, such as `AllMissing`, are also accepted.
 
-`otioview sommething.otioz`
+### Older Schema Versions
 
-This will _only_ read the `content.otio` from the bundle, so is usually a fast operation to run.
+As with `.otio` files, `content.otio` can be written at older schema versions so that it can be read by an older version of OpenTimelineIO.  Pass a map of schema name to version as `target_schema_versions`, for example one of the `OTIO_CORE` version maps (see [Versioning Schemas](versioning-schemas)):
 
-## MediaReferencePolicy
+```python
+downgrade_manifest = otio.versioning.fetch_map("OTIO_CORE", "0.18.1")
+otio.adapters.write_to_file(
+    timeline,
+    "/path/to/file.otioz",
+    target_schema_versions=downgrade_manifest
+)
+```
 
-When building a file bundle using the OTIOZ/OTIOD adapters, you can set the 'media reference policy', which is described by an enum in the file_bundle_utils module.  The policies can be:
+If `target_schema_versions` is not given, the {term}`OTIO_DEFAULT_TARGET_VERSION_FAMILY_LABEL` environment variable is used if it is set.
 
-- (default) ErrorIfNotFile: will raise an exception if a media reference is found that is of type `ExternalReference` but that does not point at a `target_url`.
-- MissingIfNotFile: will replace any media references that meet the above condition with a `MissingReference`, preserving the original media reference in the metadata of the new `MissingReference`.
-- AllMissing: will replace all media references with `MissingReference`, preserving the original media reference in metadata on the new object.
+From the commandline:
 
-When running in `AllMissing` mode, no media will be put into the bundle.
+```
+otioconvert -i some_file.otio -o /var/tmp/some_file.otioz -A target_schema_versions="{'Marker':2}"
+```
 
-## OTIOD
+### Write Example
 
-The OTIOD adapter will build a bundle in a directory stucture on disk.  The adapter will gather up all the files it can and copy them to the destination directory, and then build the `.otio` file with local relative path references into that directory.
+Convert an otio into a zip bundle:
 
-## OTIOZ
+`otioconvert -i some_file.otio -o /var/tmp/some_file.otioz`
 
-The OTIOZ adapter will build a bundle into a zipfile (using the zipfile library).  The adapter will write media into the zip file uncompressed and the content.otio with compression.
+## Python API
 
-### Optional Arguments:
+In Python, bundles are read and written with the adapters, using the options above as keyword arguments:
 
-- Read:
-    - extract_to_directory: if a value other than `None` is passed in, will extract the contents of the bundle into the directory at the path passed into the `extract_to_directory` argument.
+```python
+import opentimelineio as otio
 
-## Example usage in otioconvert
+timeline = otio.adapters.read_from_file("cut.otio")
 
-### Convert an otio into a zip bundle
+# Write the bundle, resolving relative media paths against the project
+# directory
+otio.adapters.write_to_file(
+    timeline,
+    "cut.otioz",
+    relative_media_base_dir="/path/to/project",
+    media_policy="missing_if_not_file"
+)
 
-`otioconvert -i somefile.otio -o /var/tmp/somefile.otioz` 
+# Read the bundle, extracting the media
+timeline = otio.adapters.read_from_file(
+    "cut.otioz",
+    extract_to_directory="/var/tmp/cut"
+)
+```
 
-### Extract the contents of the bundle and convert to an rv playlist
+Errors are raised as exceptions.
 
-`otioconvert -i /var/tmp/somefile.otioz -a extract_to_directory=/var/tmp/somefile -o /var/tmp/somefile/somefile.rv`
+## C++ API
+
+Bundles are read and written in C++ with the functions in `opentimelineio/bundle.h`:
+
+```cpp
+#include <opentimelineio/bundle.h>
+
+using namespace OTIO_NS;
+
+ErrorStatus error_status;
+
+bundle::WriteOptions write_options;
+write_options.relative_media_base_dir = "/path/to/project";
+if (!bundle::write_otioz(timeline, "cut.otioz", write_options, &error_status))
+{
+    // Handle the error
+}
+
+bundle::ReadOptions read_options;
+read_options.extract_path = "/var/tmp/cut";
+read_options.absolute_media_reference_paths = true;
+SerializableObject::Retainer<Timeline> result(dynamic_cast<Timeline*>(
+    bundle::read_otioz("cut.otioz", read_options, &error_status)));
+if (!result || is_error(error_status))
+{
+    // Handle the error
+}
+```
+
+See `examples/bundle.cpp` for a complete example.

@@ -106,9 +106,12 @@ project at ASWF TAC meetings.
 
 (alphabetical by last name)
 
-* Joshua Minor (chair) - Pixar
+* Jeff Hodges - Alchemist
+* Darby Johnston - Grizzly Peak 3D
+* Joshua Minor - Pixar
+* Roger Nelson - Autodesk
 * Nick Porcino - Pixar
-* Eric Reinecke - Netflix
+* Eric Reinecke (chair) - Netflix
 * Stephan Steinbach - Pixar
 
 ### TSC Meetings

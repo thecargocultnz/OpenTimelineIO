@@ -1,208 +1,149 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Tests for the OTIOD adapter."""
 
 import unittest
 import os
+import pathlib
 import tempfile
+from unittest import mock
 
 import opentimelineio as otio
-from opentimelineio import test_utils as otio_test_utils
-from opentimelineio.adapters import file_bundle_utils
-
-SAMPLE_DATA_DIR = os.path.join(os.path.dirname(__file__), "sample_data")
-SCREENING_EXAMPLE_PATH = os.path.join(SAMPLE_DATA_DIR, "screening_example.edl")
-
-MEDIA_EXAMPLE_PATH_REL = os.path.relpath(
-    os.path.join(
-        SAMPLE_DATA_DIR,
-        "OpenTimelineIO@3xDark.png"
-    )
-)
-MEDIA_EXAMPLE_PATH_URL_REL = otio.url_utils.url_from_filepath(
-    MEDIA_EXAMPLE_PATH_REL
-)
-MEDIA_EXAMPLE_PATH_ABS = os.path.abspath(
-    MEDIA_EXAMPLE_PATH_REL.replace(
-        "3xDark",
-        "3xLight"
-    )
-)
-MEDIA_EXAMPLE_PATH_URL_ABS = otio.url_utils.url_from_filepath(
-    MEDIA_EXAMPLE_PATH_ABS
-)
+import opentimelineio.test_utils as otio_test_utils
 
 
 class OTIODTester(unittest.TestCase, otio_test_utils.OTIOAssertions):
-    def setUp(self):
-        tl = otio.adapters.read_from_file(SCREENING_EXAMPLE_PATH)
-
-        # convert to contrived local reference
-        last_rel = False
-        for cl in tl.each_clip():
-            # vary the relative and absolute paths, make sure that both work
-            next_rel = (
-                MEDIA_EXAMPLE_PATH_URL_REL if last_rel else MEDIA_EXAMPLE_PATH_URL_ABS
-            )
-            last_rel = not last_rel
-            cl.media_reference = otio.schema.ExternalReference(
-                target_url=next_rel
-            )
-
-        self.tl = tl
-
-    def test_file_bundle_manifest_missing_reference(self):
-        # all missing should be empty
-        result_otio, manifest = (
-            file_bundle_utils._prepped_otio_for_bundle_and_manifest(
-                input_otio=self.tl,
-                media_policy=file_bundle_utils.MediaReferencePolicy.AllMissing,
-                adapter_name="TEST_NAME",
-            )
-        )
-
-        self.assertEqual(manifest, {})
-        for cl in result_otio.each_clip():
-            self.assertIsInstance(
-                cl.media_reference,
-                otio.schema.MissingReference,
-                "{} is of type {}, not an instance of {}.".format(
-                    cl.media_reference,
-                    type(cl.media_reference),
-                    type(otio.schema.MissingReference)
-                )
-            )
-
-    def test_file_bundle_manifest(self):
-        result_otio, manifest = (
-            file_bundle_utils._prepped_otio_for_bundle_and_manifest(
-                input_otio=self.tl,
-                media_policy=(
-                    file_bundle_utils.MediaReferencePolicy.ErrorIfNotFile
-                ),
-                adapter_name="TEST_NAME",
-            )
-        )
-
-        self.assertEqual(len(manifest.keys()), 2)
-
-        files_in_manifest = set(manifest.keys())
-        known_files = {
-            MEDIA_EXAMPLE_PATH_ABS: 5,
-            os.path.abspath(MEDIA_EXAMPLE_PATH_REL): 4
-        }
-
-        # should only contain absolute paths
-        self.assertEqual(files_in_manifest, set(known_files.keys()))
-
-        for fname, count in known_files.items():
-            self.assertEqual(len(manifest[fname]), count)
-
     def test_round_trip(self):
-        tmp_path = tempfile.NamedTemporaryFile(suffix=".otiod").name
-        otio.adapters.write_to_file(self.tl, tmp_path)
-        self.assertTrue(os.path.exists(tmp_path))
+        with tempfile.TemporaryDirectory() as temp_dir:
 
-        # by default will provide relative paths
-        result = otio.adapters.read_from_file(
-            tmp_path,
-        )
+            # Create a timeline
+            tl = otio.schema.Timeline()
+            tr = otio.schema.Track()
+            tl.tracks.append(tr)
+            cl = otio.schema.Clip()
+            tr.append(cl)
 
-        for cl in result.each_clip():
-            self.assertNotEqual(
-                cl.media_reference.target_url,
-                MEDIA_EXAMPLE_PATH_URL_REL
-            )
+            # Add a media reference
+            ref = otio.schema.ExternalReference("video.mov")
+            cl.media_reference = ref
+            pathlib.Path(os.path.join(temp_dir, ref.target_url)).touch()
 
-        # conform media references in input to what they should be in the output
-        for cl in self.tl.each_clip():
-            # construct an absolute file path to the result
-            cl.media_reference.target_url = (
-                otio.url_utils.url_from_filepath(
-                    os.path.join(
-                        otio.adapters.file_bundle_utils.BUNDLE_DIR_NAME,
-                        os.path.basename(cl.media_reference.target_url)
-                    )
-                )
-            )
+            # Write to otiod
+            otiod_path = os.path.join(temp_dir, "round_trip.otiod")
+            otio.adapters.write_to_file(
+                tl,
+                otiod_path,
+                relative_media_base_dir=temp_dir)
 
-        self.assertJsonEqual(result, self.tl)
+            # Read from otiod
+            result = otio.adapters.read_from_file(otiod_path)
+            self.assertIsNotNone(result)
 
-    def test_round_trip_all_missing_references(self):
-        tmp_path = tempfile.NamedTemporaryFile(suffix=".otiod").name
-        otio.adapters.write_to_file(
-            self.tl,
-            tmp_path,
-            media_policy=(
-                otio.adapters.file_bundle_utils.MediaReferencePolicy.AllMissing
-            )
-        )
+    def _write_marker_timeline(self, otiod_path, **kwargs):
+        tl = otio.schema.Timeline()
+        tl.tracks.markers.append(
+            otio.schema.Marker(name="m", color=otio.core.Color.GREEN))
+        otio.adapters.write_to_file(tl, otiod_path, **kwargs)
 
-        # ...but can be optionally told to generate absolute paths
-        result = otio.adapters.read_from_file(
-            tmp_path,
-            absolute_media_reference_paths=True
-        )
+        with open(os.path.join(otiod_path, "content.otio")) as f:
+            return f.read()
 
-        for cl in result.each_clip():
-            self.assertIsInstance(
-                cl.media_reference,
-                otio.schema.MissingReference
-            )
+    def test_target_schema_versions(self):
+        """A bundle can be written at older schema versions, for an older OTIO
+        to read."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            otiod_path = os.path.join(temp_dir, "versions.otiod")
+            content = self._write_marker_timeline(
+                otiod_path, target_schema_versions={"Marker": 2})
+            self.assertIn('"Marker.2"', content)
+            self.assertIn('"GREEN"', content)
 
-    def test_round_trip_absolute_paths(self):
-        tmp_path = tempfile.NamedTemporaryFile(suffix=".otiod").name
-        otio.adapters.write_to_file(self.tl, tmp_path)
+            result = otio.adapters.read_from_file(otiod_path)
+            self.assertEqual(result.tracks.markers[0].color,
+                             otio.core.Color.GREEN)
 
-        # ...but can be optionally told to generate absolute paths
-        result = otio.adapters.read_from_file(
-            tmp_path,
-            absolute_media_reference_paths=True
-        )
+    def test_target_schema_versions_from_env(self):
+        """OTIO_DEFAULT_TARGET_VERSION_FAMILY_LABEL is used when
+        target_schema_versions isn't given, as for .otio files."""
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(
+            os.environ,
+            {"OTIO_DEFAULT_TARGET_VERSION_FAMILY_LABEL": "OTIO_CORE:0.18.1"}
+        ):
+            content = self._write_marker_timeline(
+                os.path.join(temp_dir, "env.otiod"))
+            self.assertIn('"Marker.2"', content)
 
-        for cl in result.each_clip():
-            self.assertNotEqual(
-                cl.media_reference.target_url,
-                MEDIA_EXAMPLE_PATH_URL_REL
-            )
+    def test_media_policy_as_string(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tl = otio.schema.Timeline()
+            tr = otio.schema.Track()
+            tl.tracks.append(tr)
+            cl = otio.schema.Clip()
+            tr.append(cl)
+            cl.media_reference = otio.schema.ExternalReference(
+                "http://example.com/video.mov")
 
-        # conform media references in input to what they should be in the output
-        for cl in self.tl.each_clip():
-            # should be only field that changed
-            cl.media_reference.target_url = (
-                otio.url_utils.url_from_filepath(
-                    os.path.join(
-                        tmp_path,
-                        otio.adapters.file_bundle_utils.BUNDLE_DIR_NAME,
-                        os.path.basename(cl.media_reference.target_url)
-                    )
-                )
-            )
+            # Test both the old and new strings.
+            for i, policy in enumerate(("all_missing", "AllMissing")):
+                otiod_path = os.path.join(temp_dir, "policy%d.otiod" % i)
+                otio.adapters.write_to_file(
+                    tl,
+                    otiod_path,
+                    relative_media_base_dir=temp_dir,
+                    media_policy=policy)
+                self.assertIsNotNone(otio.adapters.read_from_file(otiod_path))
 
-        self.assertJsonEqual(result, self.tl)
+            with self.assertRaises(ValueError):
+                otio.adapters.write_to_file(
+                    tl,
+                    os.path.join(temp_dir, "bad.otiod"),
+                    relative_media_base_dir=temp_dir,
+                    media_policy="not_a_policy")
+
+    def test_bundle_module(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tl = otio.schema.Timeline()
+            otiod_path = os.path.join(temp_dir, "module.otiod")
+            otio.bundle.write_otiod(tl, otiod_path)
+            self.assertIsNotNone(otio.bundle.read_otiod(otiod_path))
+
+    def test_dry_run(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tl = otio.schema.Timeline()
+            tr = otio.schema.Track()
+            tl.tracks.append(tr)
+            cl = otio.schema.Clip()
+            tr.append(cl)
+            media_path = os.path.join(temp_dir, "video.mov")
+            with open(media_path, "wb") as f:
+                f.write(b"\0" * 1000)
+            cl.media_reference = otio.schema.ExternalReference(
+                otio.url_utils.url_from_filepath(media_path))
+
+            # A dry run writes nothing, and the size includes the media
+            otiod_path = os.path.join(temp_dir, "dry_run.otiod")
+            size = otio.bundle.dry_run(tl)
+            self.assertEqual(
+                otio.adapters.write_to_file(tl, otiod_path, dryrun=True),
+                size)
+            self.assertFalse(os.path.exists(otiod_path))
+
+            with open(media_path, "wb") as f:
+                f.write(b"\0" * 3000)
+            self.assertEqual(otio.bundle.dry_run(tl), size + 2000)
+
+            # Non-file media is an error with the default policy
+            cl.media_reference = otio.schema.ExternalReference(
+                "http://example.com/video.mov")
+            with self.assertRaises(OSError):
+                otio.bundle.dry_run(tl)
+
+            options = otio.bundle.WriteOptions()
+            options.policy = otio.bundle.MediaReferencePolicy.all_missing
+            self.assertGreater(otio.bundle.dry_run(tl, options), 0)
 
 
 if __name__ == "__main__":

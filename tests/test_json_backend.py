@@ -1,26 +1,5 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Unit tests for the JSON format OTIO Serializes to."""
 
@@ -67,6 +46,10 @@ class TestJsonFormat(unittest.TestCase, otio_test_utils.OTIOAssertions):
     def test_timetransform(self):
         tt = otio.opentime.TimeTransform()
         self.check_against_baseline(tt, "empty_timetransform")
+
+    def test_color(self):
+        tt = otio.core.Color()
+        self.check_against_baseline(tt, "empty_color")
 
     def test_track(self):
         st = otio.schema.Track(
@@ -124,6 +107,10 @@ class TestJsonFormat(unittest.TestCase, otio_test_utils.OTIOAssertions):
     def test_marker(self):
         mr = otio.schema.Marker()
         self.check_against_baseline(mr, "empty_marker")
+
+    def test_effect(self):
+        mr = otio.schema.Effect()
+        self.check_against_baseline(mr, "empty_effect")
 
     def test_transition(self):
         trx = otio.schema.Transition()

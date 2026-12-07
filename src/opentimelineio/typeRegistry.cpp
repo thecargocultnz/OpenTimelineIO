@@ -1,5 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/typeRegistry.h"
 
+#include "anyDictionary.h"
 #include "opentimelineio/clip.h"
 #include "opentimelineio/composable.h"
 #include "opentimelineio/composition.h"
@@ -25,18 +29,22 @@
 #include "opentimelineio/unknownSchema.h"
 #include "stringUtils.h"
 
+#include <algorithm>
 #include <assert.h>
+#include <cctype>
+#include <map>
+#include <set>
 #include <vector>
-//#include <sstream>
-//#include <iostream>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 TypeRegistry&
 TypeRegistry::TypeRegistry::instance()
 {
-    static TypeRegistry r;
-    return r;
+    // The registry is never destroyed, so the type records stay valid while
+    // other static objects are destroyed at exit
+    static TypeRegistry* r = new TypeRegistry;
+    return *r;
 }
 
 TypeRegistry::TypeRegistry()
@@ -74,7 +82,10 @@ TypeRegistry::TypeRegistry()
     register_type<SerializableObjectWithMetadata>();
     register_type<SerializableCollection>();
     register_type_from_existing_type(
-        "SerializeableCollection", 1, "SerializableCollection", nullptr);
+        "SerializeableCollection",
+        1,
+        "SerializableCollection",
+        nullptr);
 
     register_type<Stack>();
     register_type<TimeEffect>();
@@ -90,6 +101,143 @@ TypeRegistry::TypeRegistry()
         (*d)["marked_range"] = (*d)["range"];
         d->erase("range");
     });
+
+    // 2 - 3
+    register_upgrade_function(Marker::Schema::name, 3, [](AnyDictionary* d) {
+        // get color name
+        std::string color_name_v2;
+        if (d->get_if_set("color", &color_name_v2))
+        {
+            static const std::map<std::string, Color> color_map = {
+                { "PINK", Color::pink },
+                { "RED", Color::red },
+                { "ORANGE", Color::orange },
+                { "YELLOW", Color::yellow },
+                { "GREEN", Color::green },
+                { "CYAN", Color::cyan },
+                { "BLUE", Color::blue },
+                { "MAGENTA", Color::magenta },
+                { "PURPLE", Color::purple },
+                { "BLACK", Color::black },
+                { "WHITE", Color::white },
+                { "TRANSPARENT", Color::transparent }
+            };
+
+            // make copy of color_name_v2, for uppercase change to be separate
+            std::string color_name_v2_upper = color_name_v2;
+
+            // force color name to uppercase for lookup
+            // since v2 color names were case-insensitive
+            std::transform(
+                color_name_v2_upper.begin(),
+                color_name_v2_upper.end(),
+                color_name_v2_upper.begin(),
+                [](unsigned char c) { return std::toupper(c); }
+            );
+
+            // if all-caps name matches a known color, convert to color with r,g,b,a, and name fields
+            auto it = color_map.find(color_name_v2_upper);
+            Color color_match = Color::white;
+            std::string color_match_name = "";
+            if (it != color_map.end()) {  // match found
+                color_match = it->second;
+                color_match_name = color_match.name();
+            }
+            else {  // no match, default to white but keep original name
+                color_match = Color::white;
+                color_match_name = color_name_v2;
+            }
+
+            (*d)["color"] = Color(
+                color_match.r(),
+                color_match.g(),
+                color_match.b(),
+                color_match.a(),
+                color_match_name
+            );
+        }
+    });
+
+    register_upgrade_function(Clip::Schema::name, 2, [](AnyDictionary* d) {
+        auto media_ref = (*d)["media_reference"];
+
+        // The default ctor of Clip used to set media_reference to
+        // MissingReference. To preserve the same behaviour, if we don't have a
+        // valid MediaReference, do it here too.
+        if (media_ref.type() != typeid(SerializableObject::Retainer<>))
+        {
+            media_ref = SerializableObject::Retainer<>(new MissingReference);
+        }
+
+        (*d)["media_references"] =
+            AnyDictionary{ { Clip::default_media_key, media_ref } };
+
+        (*d)["active_media_reference_key"] =
+            std::string(Clip::default_media_key);
+
+        d->erase("media_reference");
+    });
+
+    // 3->2
+    register_downgrade_function(Marker::Schema::name, 3, [](AnyDictionary* d) {
+        AnyDictionary color_dict;
+
+        if (d->get_if_set("color", &color_dict))
+        {
+            std::string color_name = "";
+            color_dict.get_if_set("name", &color_name);
+
+            // if the name matches case-insensitive to a known color, 
+            // set the color an all-caps version of that name
+            if (!color_name.empty())
+            {
+                // Convert to uppercase for comparison and storage
+                std::string upper_name = color_name;
+                std::transform(
+                    upper_name.begin(),
+                    upper_name.end(),
+                    upper_name.begin(),
+                    [](unsigned char c) { return std::toupper(c); }
+                );
+
+                // Known color names - these are the valid color enum values
+                static const std::set<std::string> known_colors = {
+                    "RED", "GREEN", "BLUE", "YELLOW", "CYAN", "MAGENTA",
+                    "PINK", "ORANGE", "PURPLE", "BLACK", "WHITE", "TRANSPARENT"
+                };
+
+                if (known_colors.find(upper_name) != known_colors.end())
+                {
+                    // remove color object and replace with color name string
+                    (*d)["color"] = upper_name;
+                }
+                else {  // otherwise, keep name as-is
+                    (*d)["color"] = color_name;
+                }
+            }
+        }
+    });
+
+    // 2->1
+    register_downgrade_function(Clip::Schema::name, 2, [](AnyDictionary* d) {
+        AnyDictionary mrefs;
+        std::string   active_rkey = "";
+
+        if (d->get_if_set("media_references", &mrefs))
+        {
+            if (d->get_if_set("active_media_reference_key", &active_rkey))
+            {
+                AnyDictionary active_ref;
+                if (mrefs.get_if_set(active_rkey, &active_ref))
+                {
+                    (*d)["media_reference"] = active_ref;
+                }
+            }
+        }
+
+        d->erase("media_references");
+        d->erase("active_media_reference_key");
+    });
 }
 
 bool
@@ -101,6 +249,25 @@ TypeRegistry::register_type(
     std::string const&                   class_name)
 {
     std::lock_guard<std::mutex> lock(_registry_mutex);
+
+    // auto existing_tr = _find_type_record(schema_name);
+    //
+    // // if the exact type record has already been added (happens in unit tests
+    // // and re-setting manifest stuff)
+    // if (existing_tr)
+    // {
+    //     if (
+    //             existing_tr->schema_name == schema_name
+    //             && existing_tr->schema_version == schema_version
+    //             && existing_tr->class_name == class_name
+    //             && (
+    //                 existing_tr->create.target<SerializableObject*()>()
+    //                 == create.target<SerializableObject*()>()
+    //             )
+    //     ) {
+    //         return true;
+    //     }
+    // }
 
     if (!_find_type_record(schema_name))
     {
@@ -128,16 +295,18 @@ TypeRegistry::register_type_from_existing_type(
     {
         if (!_find_type_record(schema_name))
         {
-            _type_records[schema_name] = new _TypeRecord{
-                r->schema_name, r->schema_version, r->class_name, r->create
-            };
+            _type_records[schema_name] = new _TypeRecord{ r->schema_name,
+                                                          r->schema_version,
+                                                          r->class_name,
+                                                          r->create };
             return true;
         }
 
         if (error_status)
         {
             *error_status = ErrorStatus(
-                ErrorStatus::SCHEMA_ALREADY_REGISTERED, schema_name);
+                ErrorStatus::SCHEMA_ALREADY_REGISTERED,
+                schema_name);
         }
         return false;
     }
@@ -164,12 +333,26 @@ TypeRegistry::register_upgrade_function(
     std::lock_guard<std::mutex> lock(_registry_mutex);
     if (auto r = _find_type_record(schema_name))
     {
-        if (r->upgrade_functions.find(version_to_upgrade_to) ==
-            r->upgrade_functions.end())
-        {
-            r->upgrade_functions[version_to_upgrade_to] = upgrade_function;
-            return true;
-        }
+        auto result = r->upgrade_functions.insert(
+            { version_to_upgrade_to, upgrade_function });
+        return result.second;
+    }
+
+    return false;
+}
+
+bool
+TypeRegistry::register_downgrade_function(
+    std::string const&                  schema_name,
+    int                                 version_to_downgrade_from,
+    std::function<void(AnyDictionary*)> downgrade_function)
+{
+    std::lock_guard<std::mutex> lock(_registry_mutex);
+    if (auto r = _find_type_record(schema_name))
+    {
+        auto result = r->downgrade_functions.insert(
+            { version_to_downgrade_from, downgrade_function });
+        return result.second;
     }
 
     return false;
@@ -227,10 +410,12 @@ TypeRegistry::_instance_from_schema(
     }
     else if (schema_version < type_record->schema_version)
     {
-        for (auto e: type_record->upgrade_functions)
+        for (const auto& e: type_record->upgrade_functions)
         {
-            if (schema_version <= e.first &&
-                e.first <= type_record->schema_version)
+            // e.first is the version the function upgrades *to*, so an
+            // object already at that version must not run it again.
+            if (schema_version < e.first
+                && e.first <= type_record->schema_version)
             {
                 e.second(&dict);
             }
@@ -304,4 +489,16 @@ TypeRegistry::set_type_record(
     return false;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+void
+TypeRegistry::type_version_map(schema_version_map& result)
+{
+    std::lock_guard<std::mutex> lock(_registry_mutex);
+
+    for (const auto& pair: _type_records)
+    {
+        const auto record_ptr           = pair.second;
+        result[record_ptr->schema_name] = record_ptr->schema_version;
+    }
+}
+
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

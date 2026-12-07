@@ -1,17 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/track.h"
 #include "opentimelineio/clip.h"
 #include "opentimelineio/gap.h"
 #include "opentimelineio/transition.h"
 #include "opentimelineio/vectorIndexing.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Track::Track(
-    std::string const&         name,
-    optional<TimeRange> const& source_range,
-    std::string const&         kind,
-    AnyDictionary const&       metadata)
-    : Parent(name, source_range, metadata)
+    std::string const&              name,
+    std::optional<TimeRange> const& source_range,
+    std::string const&              kind,
+    AnyDictionary const&            metadata,
+    std::optional<Color> const&     color)
+    : Parent(
+          name,
+          source_range,
+          metadata,
+          std::vector<Effect*>(),
+          std::vector<Marker*>(),
+          color)
     , _kind(kind)
 {}
 
@@ -38,30 +48,6 @@ Track::write_to(Writer& writer) const
     writer.write("kind", _kind);
 }
 
-static RationalTime
-_safe_duration(Composable* c, ErrorStatus* error_status)
-{
-    if (auto item = dynamic_cast<Item*>(c))
-    {
-        return item->duration(error_status);
-    }
-    else if (auto transition = dynamic_cast<Transition*>(c))
-    {
-        return transition->duration(error_status);
-    }
-    else
-    {
-        if (error_status)
-        {
-            *error_status = ErrorStatus(
-                ErrorStatus::OBJECT_WITHOUT_DURATION,
-                "Cannot determine duration from this kind of object",
-                c);
-        }
-        return RationalTime();
-    }
-}
-
 TimeRange
 Track::range_of_child_at_index(int index, ErrorStatus* error_status) const
 {
@@ -76,7 +62,7 @@ Track::range_of_child_at_index(int index, ErrorStatus* error_status) const
     }
 
     Composable*  child          = children()[index];
-    RationalTime child_duration = _safe_duration(child, error_status);
+    RationalTime child_duration = child->duration(error_status);
     if (is_error(error_status))
     {
         return TimeRange();
@@ -89,7 +75,7 @@ Track::range_of_child_at_index(int index, ErrorStatus* error_status) const
         Composable* child2 = children()[i];
         if (!child2->overlapping())
         {
-            start_time += _safe_duration(children()[i], error_status);
+            start_time += children()[i]->duration(error_status);
         }
         if (is_error(error_status))
         {
@@ -106,8 +92,8 @@ Track::range_of_child_at_index(int index, ErrorStatus* error_status) const
 }
 
 TimeRange
-Track::trimmed_range_of_child_at_index(
-    int index, ErrorStatus* error_status) const
+Track::trimmed_range_of_child_at_index(int index, ErrorStatus* error_status)
+    const
 {
     auto child_range = range_of_child_at_index(index, error_status);
     if (is_error(error_status))
@@ -132,7 +118,7 @@ TimeRange
 Track::available_range(ErrorStatus* error_status) const
 {
     RationalTime duration;
-    for (auto child: children())
+    for (const auto& child: children())
     {
         if (auto item = dynamic_retainer_cast<Item>(child))
         {
@@ -161,12 +147,12 @@ Track::available_range(ErrorStatus* error_status) const
     return TimeRange(RationalTime(0, duration.rate()), duration);
 }
 
-std::pair<optional<RationalTime>, optional<RationalTime>>
-Track::handles_of_child(
-    Composable const* child, ErrorStatus* error_status) const
+std::pair<std::optional<RationalTime>, std::optional<RationalTime>>
+Track::handles_of_child(Composable const* child, ErrorStatus* error_status)
+    const
 {
-    optional<RationalTime> head, tail;
-    auto                   neighbors = neighbors_of(child, error_status);
+    std::optional<RationalTime> head, tail;
+    auto                        neighbors = neighbors_of(child, error_status);
     if (auto transition = dynamic_retainer_cast<Transition>(neighbors.first))
     {
         head = transition->in_offset();
@@ -187,7 +173,7 @@ Track::neighbors_of(
     std::pair<Retainer<Composable>, Retainer<Composable>> result{ nullptr,
                                                                   nullptr };
 
-    auto index = _index_of_child(item, error_status);
+    const int index = index_of_child(item, error_status);
     if (is_error(error_status))
     {
         return result;
@@ -258,7 +244,7 @@ Track::range_of_all_children(ErrorStatus* error_status) const
     }
 
     RationalTime last_end_time(0, rate);
-    for (auto child: children())
+    for (const auto& child: children())
     {
         if (auto transition = dynamic_retainer_cast<Transition>(child))
         {
@@ -269,7 +255,8 @@ Track::range_of_all_children(ErrorStatus* error_status) const
         else if (auto item = dynamic_retainer_cast<Item>(child))
         {
             auto last_range = TimeRange(
-                last_end_time, item->trimmed_range(error_status).duration());
+                last_end_time,
+                item->trimmed_range(error_status).duration());
             result[child] = last_range;
             last_end_time = last_range.end_time_exclusive();
         }
@@ -283,13 +270,37 @@ Track::range_of_all_children(ErrorStatus* error_status) const
     return result;
 }
 
-std::vector<SerializableObject::Retainer<Clip>>
-Track::clip_if(
-    ErrorStatus*               error_status,
-    optional<TimeRange> const& search_range,
-    bool                       shallow_search) const
+std::optional<IMATH_NAMESPACE::Box2d>
+Track::available_image_bounds(ErrorStatus* error_status) const
 {
-    return children_if<Clip>(error_status, search_range, shallow_search);
+    std::optional<IMATH_NAMESPACE::Box2d> box;
+    bool                                  found_first_clip = false;
+    for (const auto& child: children())
+    {
+        if (auto clip = dynamic_cast<Clip*>(child.value))
+        {
+            if (auto clip_box = clip->available_image_bounds(error_status))
+            {
+                if (clip_box)
+                {
+                    if (found_first_clip)
+                    {
+                        box->extendBy(*clip_box);
+                    }
+                    else
+                    {
+                        box              = clip_box;
+                        found_first_clip = true;
+                    }
+                }
+            }
+            if (is_error(error_status))
+            {
+                return std::optional<IMATH_NAMESPACE::Box2d>();
+            }
+        }
+    }
+    return box;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

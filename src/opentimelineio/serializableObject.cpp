@@ -1,9 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/serializableObject.h"
 #include "opentimelineio/deserialization.h"
 #include "opentimelineio/serialization.h"
 #include "stringUtils.h"
+#include "typeRegistry.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 SerializableObject::SerializableObject()
     : _cached_type_record(nullptr)
@@ -22,7 +26,7 @@ SerializableObject::Reader::fwd_type_name_for_error_message(
     return type_name_for_error_message(t);
 }
 std::string
-SerializableObject::Reader::fwd_type_name_for_error_message(any const& a)
+SerializableObject::Reader::fwd_type_name_for_error_message(std::any const& a)
 {
     return type_name_for_error_message(a);
 }
@@ -109,25 +113,39 @@ SerializableObject::is_unknown_schema() const
 }
 
 std::string
-SerializableObject::to_json_string(ErrorStatus* error_status, int indent) const
+SerializableObject::to_json_string(
+    ErrorStatus*              error_status,
+    const schema_version_map* schema_version_targets,
+    int                       indent) const
 {
     return serialize_json_to_string(
-        any(Retainer<>(this)), error_status, indent);
+        std::any(Retainer<>(this)),
+        schema_version_targets,
+        error_status,
+        indent);
 }
 
 bool
 SerializableObject::to_json_file(
-    std::string const& file_name, ErrorStatus* error_status, int indent) const
+    std::string const&        file_name,
+    ErrorStatus*              error_status,
+    const schema_version_map* schema_version_targets,
+    int                       indent) const
 {
     return serialize_json_to_file(
-        any(Retainer<>(this)), file_name, error_status, indent);
+        std::any(Retainer<>(this)),
+        file_name,
+        schema_version_targets,
+        error_status,
+        indent);
 }
 
 SerializableObject*
 SerializableObject::from_json_string(
-    std::string const& input, ErrorStatus* error_status)
+    std::string const& input,
+    ErrorStatus*       error_status)
 {
-    any dest;
+    std::any dest;
 
     if (!deserialize_json_from_string(input, &dest, error_status))
     {
@@ -147,14 +165,15 @@ SerializableObject::from_json_string(
         return nullptr;
     }
 
-    return any_cast<Retainer<>&>(dest).take_value();
+    return std::any_cast<Retainer<>&>(dest).take_value();
 }
 
 SerializableObject*
 SerializableObject::from_json_file(
-    std::string const& file_name, ErrorStatus* error_status)
+    std::string const& file_name,
+    ErrorStatus*       error_status)
 {
-    any dest;
+    std::any dest;
 
     if (!deserialize_json_from_file(file_name, &dest, error_status))
     {
@@ -174,7 +193,7 @@ SerializableObject::from_json_file(
         return nullptr;
     }
 
-    return any_cast<Retainer<>&>(dest).take_value();
+    return std::any_cast<Retainer<>&>(dest).take_value();
 }
 
 std::string
@@ -224,7 +243,8 @@ SerializableObject::_managed_release()
 
 void
 SerializableObject::install_external_keepalive_monitor(
-    std::function<void()> monitor, bool apply_now)
+    std::function<void()> monitor,
+    bool                  apply_now)
 {
     {
         std::lock_guard<std::mutex> lock(_mutex);
@@ -247,4 +267,4 @@ SerializableObject::current_ref_count() const
     return _managed_ref_count;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

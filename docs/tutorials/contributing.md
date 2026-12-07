@@ -5,18 +5,31 @@ We're excited to collaborate with the community and look forward to the many imp
 
 ## Contributor License Agreement
 
-Before contributing code to OpenTimelineIO, we ask that you sign a Contributor License Agreement (CLA).  At the root of the repo you can find the two possible CLAs:
+Before contributing code to OpenTimelineIO, we ask that you sign a Contributor License Agreement (CLA).
+When you create a pull request, the Linux Foundation's EasyCLA system will guide you through the process of signing the CLA.
 
-* [OTIO_CLA_Corporate.pdf](https://github.com/PixarAnimationStudios/OpenTimelineIO/raw/main/OTIO_CLA_Corporate.pdf): please sign this one for corporate use
-* [OTIO_CLA_Individual.pdf](https://github.com/PixarAnimationStudios/OpenTimelineIO/raw/main/OTIO_CLA_Individual.pdf): please sign this one if you're an individual contributor
+If you are unable to use the EasyCLA system, you can send a signed CLA to `opentimelineio-tsc@aswf.io` (please make sure to include your github username) and wait for confirmation that we've received it.
 
-Once your CLA is signed, send it to `opentimelineio-tsc@aswf.io` (please make sure to include your github username) and wait for confirmation that we've received it.  After that, you can submit pull requests.
+Here are the two possible CLAs:
+
+* [OTIO_CLA_Corporate.pdf](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/raw/main/OTIO_CLA_Corporate.pdf): please sign this one for corporate use
+* [OTIO_CLA_Individual.pdf](https://github.com/AcademySoftwareFoundation/OpenTimelineIO/raw/main/OTIO_CLA_Individual.pdf): please sign this one if you're an individual contributor
+
+## AI Coding Tools
+
+Please see our [AI Coding Assistant Policy](ai-policy) for guidelines on contributing code developed with AI coding assistance.
+
+Note that **disclosure is strongly encouraged.** Patches that were written with the aid of AI
+coding assistants should have, at a minimum, the following line in the commit
+comment and PR description body:
+
+    Assisted-by: TOOL / MODEL
 
 ## Coding Conventions
 Please follow the coding convention and style in each file and in each library when adding new files.
 
 ## Platform Support Policy
-As recomended by the [VFX Platform](https://vfxplatform.com) (see "Support Guidance"), we support the intended calendar year of the release as well as the three prior years.
+As recommended by the [VFX Platform](https://vfxplatform.com) (see "Support Guidance"), we support the intended calendar year of the release as well as the three prior years.
 
 ## Git Workflow
 Here is the workflow we recommend for working on OpenTimelineIO if you intend on contributing changes back:
@@ -35,7 +48,7 @@ Add the primary OpenTimelineIO repo as upstream to make it easier to update your
 
 ```bash
 cd OpenTimelineIO
-git remote add upstream https://github.com/PixarAnimationStudios/OpenTimelineIO.git
+git remote add upstream https://github.com/AcademySoftwareFoundation/OpenTimelineIO.git
 ```
 
 Now you fetch the latest changes from the OpenTimelineIO repo like this:

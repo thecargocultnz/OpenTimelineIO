@@ -1,27 +1,7 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# licensed under the apache license, version 2.0 (the "apache license")
-# with the following modification; you may not use this file except in
-# compliance with the apache license and the following modification to it:
-# section 6. trademarks. is deleted and replaced with:
-#
-# 6. trademarks. this license does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the licensor
-#    and its affiliates, except as required to comply with section 4(c) of
-#    the license and to reproduce the content of the notice file.
-#
-# you may obtain a copy of the apache license at
-#
-#     http://www.apache.org/licenses/license-2.0
-#
-# unless required by applicable law or agreed to in writing, software
-# distributed under the apache license with the above modification is
-# distributed on an "as is" basis, without warranties or conditions of any
-# kind, either express or implied. see the apache license for the specific
-# language governing permissions and limitations under the apache license.
-#
 
 """Generates documentation of all the built in plugins for OpenTimelineIO"""
 
@@ -32,12 +12,7 @@ import argparse
 import tempfile
 import textwrap
 
-try:
-    # python2
-    import StringIO as io
-except ImportError:
-    # python3
-    import io
+import io
 
 import opentimelineio as otio
 
@@ -64,8 +39,8 @@ file should be regenerated.
 
 # Manifests
 
-The manifests describe plugins that are visible to OpenTimelineIO.  The core and
-contrib manifests are listed first, then any user-defined local plugins.
+The manifests describe plugins that are visible to OpenTimelineIO.  The core
+manifest is listed first, then any user-defined local plugins.
 
 {manifests}
 
@@ -74,14 +49,6 @@ contrib manifests are listed first, then any user-defined local plugins.
 Manifest path: `{manifest_path}`
 
 {manifest_contents}
-
-# Contrib Plugins
-
-Plugins in Contrib are supported by the community and provided as-is.
-
-Manifest path: `{contrib_manifest_path}`
-
-{contrib_manifest_contents}
 
 {local_manifest_text}
 """
@@ -92,11 +59,9 @@ MANIFEST_CONTENT_TEMPLATE = """
 
 Adapter plugins convert to and from OpenTimelineIO.
 
-<a href="adapters.html" target="_blank"> Adapters documentation page for more
-information</a>
+[Adapters documentation page for more information](./adapters).
 
-<a href="write-an-adapter.html" target="_blank">Tutorial on how to write an
-adapter.</a>
+[Tutorial on how to write an adapter](write-an-adapter).
 
 {adapters}
 
@@ -105,8 +70,7 @@ adapter.</a>
 Media Linkers run after the adapter has read in the file and convert the media
 references into valid references where appropriate.
 
-<a href="write-a-media-linker.html" target="_blank"> Tutorial on how to write a
-Media Linker</a>
+[Tutorial on how to write a Media Linker](write-a-media-linker).
 
 {media_linkers}
 
@@ -114,8 +78,7 @@ Media Linker</a>
 
 SchemaDef plugins define new external schema.
 
-<a href="write-a-schemadef.html" target="_blank"> Tutorial on how to write a
-schemadef</a>
+[Tutorial on how to write a schemadef](write-a-schemadef).
 
 {schemadefs}
 
@@ -123,8 +86,7 @@ schemadef</a>
 
 HookScripts are extra plugins that run on _hooks_.
 
-<a href="write-a-hookscript.html" target="_blank">Tutorial on how to write a
-hookscript.</a>
+[Tutorial on how to write a hookscript](write-a-hookscript).
 
 {hook_scripts}
 
@@ -264,15 +226,15 @@ def _format_adapters(plugin_map):
         doc = feature_data['doc']
         if doc:
             feature_lines.append(
-                _format_doc(doc, "- {}: \n```\n".format(feature)) + "\n```"
+                _format_doc(doc, f"- {feature}: \n```\n") + "\n```"
             )
         else:
             feature_lines.append(
-                "- {}:".format(feature)
+                f"- {feature}:"
             )
 
         for arg in feature_data["args"]:
-            feature_lines.append("  - {}".format(arg))
+            feature_lines.append(f"  - {arg}")
 
     return ADAPTER_TEMPLATE.format("\n".join(feature_lines))
 
@@ -284,10 +246,10 @@ def _format_schemadefs(plugin_map):
         doc = plugin_map['SchemaDefs'][sd]['doc']
         if doc:
             feature_lines.append(
-                _format_doc(doc, "- {}: \n```\n".format(sd)) + "\n```"
+                _format_doc(doc, f"- {sd}: \n```\n") + "\n```"
             )
         else:
-            feature_lines.append("- {}:".format(sd))
+            feature_lines.append(f"- {sd}:")
 
     return SCHEMADEF_TEMPLATE.format("\n".join(feature_lines))
 
@@ -307,6 +269,11 @@ def _manifest_formatted(
 
     for pt in otio.plugins.manifest.OTIO_PLUGIN_TYPES:
         pt_lines = []
+
+        if pt == "hooks":
+            # hooks get handled differently by plugin_info_map() so we will skip them
+            display_map[pt] = ""
+            continue
 
         sorted_plugins = [
             plugin_info_map[pt][name]
@@ -331,7 +298,7 @@ def _manifest_formatted(
 
             pt_lines.append(plug_lines)
 
-        display_map[pt] = "\n".join((str(line) for line in pt_lines))
+        display_map[pt] = "\n".join(str(line) for line in pt_lines)
 
     return MANIFEST_CONTENT_TEMPLATE.format(
         adapters=display_map['adapters'],
@@ -354,41 +321,38 @@ def generate_and_write_documentation_plugins(
     manifest_path_list = plugin_info_map['manifests'][:]
 
     if public_only:
-        manifest_path_list = manifest_path_list[:2]
+        # keep only core manifests
+        manifest_path_list = [
+            p for p in manifest_path_list
+            if p.replace("\\", PATH_SEP).split(PATH_SEP)[-3] == "opentimelineio"
+        ]
 
-    sanitized_paths = manifest_path_list[:]
+    sanitized_path_list = manifest_path_list.copy()
+
     if sanitized_paths:
         # conform all paths to unix-style path separators and leave relative
         # paths (relative to root of OTIO directory)
-        sanitized_paths = [
+        sanitized_path_list = [
             PATH_SEP.join(p.replace("\\", PATH_SEP).split(PATH_SEP)[-3:])
-            for p in manifest_path_list
+            for p in sanitized_path_list
         ]
 
-    manifest_list = "\n".join("- `{}`".format(mp) for mp in sanitized_paths)
+    manifest_list = "\n".join(f"- `{mp}`" for mp in sanitized_path_list)
 
     core_manifest_path = manifest_path_list[0]
-    core_manifest_path_sanitized = sanitized_paths[0]
+    core_manifest_path_sanitized = sanitized_path_list[0]
     core_manifest_text = _manifest_formatted(
         plugin_info_map,
         [core_manifest_path],
         sanitized_paths
     )
 
-    contrib_manifest_path = manifest_path_list[1]
-    contrib_manifest_path_sanitized = sanitized_paths[1]
-    contrib_manifest_text = _manifest_formatted(
-        plugin_info_map,
-        [contrib_manifest_path],
-        sanitized_paths
-    )
-
     local_manifest_text = ""
     if len(plugin_info_map) > 2 and not public_only:
         local_manifest_paths = manifest_path_list[2:]
-        local_manifest_paths_sanitized = sanitized_paths[2:]
+        local_manifest_paths_sanitized = sanitized_path_list[2:]
         local_manifest_list = "\n".join(
-            "- `{}`".format(mp) for mp in local_manifest_paths_sanitized
+            f"- `{mp}`" for mp in local_manifest_paths_sanitized
         )
         local_manifest_body = _manifest_formatted(
             plugin_info_map,
@@ -408,8 +372,6 @@ def generate_and_write_documentation_plugins(
             manifests=manifest_list,
             manifest_path=core_manifest_path_sanitized,
             manifest_contents=core_manifest_text,
-            contrib_manifest_path=contrib_manifest_path_sanitized,
-            contrib_manifest_contents=contrib_manifest_text,
             local_manifest_text=local_manifest_text,
         )
     )
@@ -443,7 +405,7 @@ def main():
     with open(output, 'w') as fo:
         fo.write(docs)
 
-    print("wrote documentation to {}.".format(output))
+    print(f"wrote documentation to {output}.")
 
 
 if __name__ == '__main__':

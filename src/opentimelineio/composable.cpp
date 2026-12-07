@@ -1,7 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/composable.h"
 #include "opentimelineio/composition.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Composable::Composable(std::string const& name, AnyDictionary const& metadata)
     : Parent(name, metadata)
@@ -63,9 +66,22 @@ Composable::duration(ErrorStatus* error_status) const
 {
     if (error_status)
     {
-        *error_status = ErrorStatus::NOT_IMPLEMENTED;
+        *error_status = ErrorStatus(
+            ErrorStatus::OBJECT_WITHOUT_DURATION,
+            "Cannot determine duration from this kind of object",
+            this);
     }
     return RationalTime();
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+std::optional<IMATH_NAMESPACE::Box2d>
+Composable::available_image_bounds(ErrorStatus* error_status) const
+{
+    if (error_status)
+    {
+        *error_status = ErrorStatus::NOT_IMPLEMENTED;
+    }
+    return std::optional<IMATH_NAMESPACE::Box2d>();
+}
+
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

@@ -1,20 +1,21 @@
 # required by RTD
 version: 2
 
+sphinx:
+  # Path to your Sphinx configuration file.
+  configuration: docs/conf.py
+
 build:
-  image: latest
+  os: "ubuntu-22.04"
+  tools:
+    python: "3.10"
 
 python:
-  version: 3.7
   install:
-    - method: pip
-      path: .
-      extra_requirements:
-        - cmake
+  - method: pip
+    path: .
+  - requirements: docs/requirements.txt
 
 submodules:
   include: all
   recursive: true
-
-conda:
-  environment: readthedocs-conda.yml

@@ -1,27 +1,7 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Print statistics about the otio file, including validation information."""
 
@@ -65,7 +45,7 @@ def _did_parse(input):
 
 @stat_check("top level object")
 def _top_level_object(input):
-    return "{}.{}".format(input.schema_name(), input.schema_version())
+    return f"{input.schema_name()}.{input.schema_version()}"
 
 
 @stat_check("number of tracks")
@@ -110,7 +90,7 @@ def _deepest_nesting(input):
 
 @stat_check("number of clips")
 def _num_clips(input):
-    return len(list(input.each_clip()))
+    return len(list(input.find_clips()))
 
 
 @stat_check("total duration")
@@ -140,7 +120,7 @@ def _top_level_rate(input):
 
 @stat_check("clips with cdl data")
 def _clips_with_cdl_data(input):
-    return len(list(c for c in input.each_clip() if 'cdl' in c.metadata))
+    return len(list(c for c in input.find_clips() if 'cdl' in c.metadata))
 
 
 @stat_check("Tracks with non standard types")
@@ -148,7 +128,7 @@ def _sequences_with_non_standard_types(input):
     return len(
         list(
             c
-            for c in input.each_child(descended_from_type=otio.schema.Track)
+            for c in input.find_children(descended_from_type=otio.schema.Track)
             if c.kind not in (otio.schema.TrackKind.__dict__)
         )
     )
@@ -157,7 +137,7 @@ def _sequences_with_non_standard_types(input):
 def _stat_otio(input_otio):
     for (test, testfunc) in TESTS:
         try:
-            print("{}: {}".format(test, testfunc(input_otio)))
+            print(f"{test}: {testfunc(input_otio)}")
         except (otio.exceptions.OTIOError) as e:
             sys.stderr.write(
                 "There was an OTIO Error: "
@@ -165,7 +145,7 @@ def _stat_otio(input_otio):
             )
             continue
         except (Exception) as e:
-            sys.stderr.write("There was a system error: {}\n".format(e))
+            sys.stderr.write(f"There was a system error: {e}\n")
             continue
 
 
@@ -183,7 +163,7 @@ def main():
             )
             continue
         except (Exception) as e:
-            sys.stderr.write("There was a system error: {}\n".format(e))
+            sys.stderr.write(f"There was a system error: {e}\n")
             continue
 
         _stat_otio(parsed_otio)

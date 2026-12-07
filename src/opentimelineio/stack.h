@@ -1,15 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #pragma once
 
 #include "opentimelineio/composition.h"
 #include "opentimelineio/version.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 class Clip;
 
-class Stack : public Composition
+/// @brief A stack of items in a timeline, for example a stack of tracks in a timelime.
+class OTIO_API_TYPE Stack : public Composition
 {
 public:
+    /// @brief This struct provides the Stack schema.
     struct Schema
     {
         static auto constexpr name   = "Stack";
@@ -18,40 +23,48 @@ public:
 
     using Parent = Composition;
 
-    Stack(
-        std::string const&          name         = std::string(),
-        optional<TimeRange> const&  source_range = nullopt,
-        AnyDictionary const&        metadata     = AnyDictionary(),
-        std::vector<Effect*> const& effects      = std::vector<Effect*>(),
-        std::vector<Marker*> const& markers      = std::vector<Marker*>());
+    /// @brief Create a new stack.
+    ///
+    /// @param name The name of the stack.
+    /// @param source_range The source range of the stack.
+    /// @param metadata The metadata for the stack.
+    /// @param effects The list of effects for the stack. Note that the
+    /// the stack keeps a retainer to each effect.
+    /// @param markers The list of markers for the stack. Note that the
+    /// the stack keeps a retainer to each marker.
+    OTIO_API Stack(
+        std::string const&              name         = std::string(),
+        std::optional<TimeRange> const& source_range = std::nullopt,
+        AnyDictionary const&            metadata     = AnyDictionary(),
+        std::vector<Effect*> const&     effects      = std::vector<Effect*>(),
+        std::vector<Marker*> const&     markers      = std::vector<Marker*>());
 
-    virtual TimeRange range_of_child_at_index(
-        int index, ErrorStatus* error_status = nullptr) const;
-    virtual TimeRange trimmed_range_of_child_at_index(
-        int index, ErrorStatus* error_status = nullptr) const;
-    virtual TimeRange
-    available_range(ErrorStatus* error_status = nullptr) const;
+    TimeRange range_of_child_at_index(
+        int          index,
+        ErrorStatus* error_status = nullptr) const override;
+    TimeRange trimmed_range_of_child_at_index(
+        int          index,
+        ErrorStatus* error_status = nullptr) const override;
+    TimeRange
+    available_range(ErrorStatus* error_status = nullptr) const override;
 
-    virtual std::map<Composable*, TimeRange>
-    range_of_all_children(ErrorStatus* error_status = nullptr) const;
+    std::map<Composable*, TimeRange>
+    range_of_all_children(ErrorStatus* error_status = nullptr) const override;
 
-    // Return a vector of clips.
-    //
-    // An optional search_range may be provided to limit the search.
-    std::vector<Retainer<Clip>> clip_if(
-        ErrorStatus*               error_status   = nullptr,
-        optional<TimeRange> const& search_range   = nullopt,
-        bool                       shallow_search = false) const;
+    std::vector<Retainer<Composable>> children_in_range(
+        TimeRange const& search_range,
+        ErrorStatus*     error_status = nullptr) const override;
+
+    std::optional<IMATH_NAMESPACE::Box2d>
+    available_image_bounds(ErrorStatus* error_status) const override;
 
 protected:
     virtual ~Stack();
 
-    virtual std::string composition_kind() const;
+    std::string composition_kind() const override;
 
-    virtual bool read_from(Reader&);
-    virtual void write_to(Writer&) const;
-
-private:
+    bool read_from(Reader&) override;
+    void write_to(Writer&) const override;
 };
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

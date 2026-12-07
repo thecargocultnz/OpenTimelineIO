@@ -1,12 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/externalReference.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 ExternalReference::ExternalReference(
-    std::string const&         target_url,
-    optional<TimeRange> const& available_range,
-    AnyDictionary const&       metadata)
-    : Parent(std::string(), available_range, metadata)
+    std::string const&                           target_url,
+    std::optional<TimeRange> const&              available_range,
+    AnyDictionary const&                         metadata,
+    std::optional<IMATH_NAMESPACE::Box2d> const& available_image_bounds)
+    : Parent(std::string(), available_range, metadata, available_image_bounds)
     , _target_url(target_url)
 {}
 
@@ -26,4 +30,4 @@ ExternalReference::write_to(Writer& writer) const
     writer.write("target_url", _target_url);
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

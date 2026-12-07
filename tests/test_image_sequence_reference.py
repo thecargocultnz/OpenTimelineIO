@@ -1,12 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the OpenTimelineIO project
+
 """Test harness for Image Sequence References."""
 import unittest
-import sys
 
 import opentimelineio as otio
 import opentimelineio.test_utils as otio_test_utils
-
-
-IS_PYTHON_2 = (sys.version_info < (3, 0))
 
 
 class ImageSequenceReferenceTests(
@@ -49,7 +48,6 @@ class ImageSequenceReferenceTests(
             otio.schema.ImageSequenceReference.MissingFramePolicy.hold,
         )
 
-    @unittest.skipIf(IS_PYTHON_2, "unicode strings do funny things in python2")
     def test_str(self):
         ref = otio.schema.ImageSequenceReference(
             "file:///show/seq/shot/rndr/",
@@ -64,6 +62,10 @@ class ImageSequenceReferenceTests(
                 otio.opentime.RationalTime(60, 30),
             ),
             metadata={"custom": {"foo": "bar"}},
+            available_image_bounds=otio.schema.Box2d(
+                otio.schema.V2d(0.0, 0.0),
+                otio.schema.V2d(16.0, 9.0)
+            ),
         )
         self.assertEqual(
             str(ref),
@@ -77,11 +79,11 @@ class ImageSequenceReferenceTests(
             '5, '
             'MissingFramePolicy.error, '
             'TimeRange(RationalTime(0, 30), RationalTime(60, 30)), '
+            'Box2d(V2d(0.0, 0.0), V2d(16.0, 9.0)), '
             "{'custom': {'foo': 'bar'}}"
             ')'
         )
 
-    @unittest.skipIf(IS_PYTHON_2, "unicode strings do funny things in python2")
     def test_repr(self):
         ref = otio.schema.ImageSequenceReference(
             "file:///show/seq/shot/rndr/",
@@ -94,6 +96,10 @@ class ImageSequenceReferenceTests(
             available_range=otio.opentime.TimeRange(
                 otio.opentime.RationalTime(0, 30),
                 otio.opentime.RationalTime(60, 30),
+            ),
+            available_image_bounds=otio.schema.Box2d(
+                otio.schema.V2d(0.0, 0.0),
+                otio.schema.V2d(16.0, 9.0)
             ),
             metadata={"custom": {"foo": "bar"}},
         )
@@ -108,6 +114,9 @@ class ImageSequenceReferenceTests(
             'frame_zero_padding=5, '
             'missing_frame_policy=<MissingFramePolicy.error: 0>, '
             'available_range={}, '
+            'available_image_bounds=otio.schema.Box2d('
+            'min=otio.schema.V2d(x=0.0, y=0.0), '
+            'max=otio.schema.V2d(x=16.0, y=9.0)), '
             "metadata={{'custom': {{'foo': 'bar'}}}}"
             ')'.format(repr(ref.available_range))
         )
@@ -226,7 +235,7 @@ class ImageSequenceReferenceTests(
 
     def test_target_url_for_image_number(self):
         all_images_urls = [
-            "file:///show/seq/shot/rndr/show_shot.{:04}.exr".format(i)
+            f"file:///show/seq/shot/rndr/show_shot.{i:04}.exr"
             for i in range(1, 49)
         ]
         ref = otio.schema.ImageSequenceReference(
@@ -265,7 +274,7 @@ class ImageSequenceReferenceTests(
         )
 
         all_images_urls = [
-            "file:///show/seq/shot/rndr/show_shot.{:04}.exr".format(i)
+            f"file:///show/seq/shot/rndr/show_shot.{i:04}.exr"
             for i in range(1, 49, 2)
         ]
         generated_urls = [
@@ -276,7 +285,7 @@ class ImageSequenceReferenceTests(
 
         ref.frame_step = 3
         all_images_urls_threes = [
-            "file:///show/seq/shot/rndr/show_shot.{:04}.exr".format(i)
+            f"file:///show/seq/shot/rndr/show_shot.{i:04}.exr"
             for i in range(1, 49, 3)
         ]
         generated_urls_threes = [
@@ -288,7 +297,7 @@ class ImageSequenceReferenceTests(
         ref.frame_step = 2
         ref.start_frame = 0
         all_images_urls_zero_first = [
-            "file:///show/seq/shot/rndr/show_shot.{:04}.exr".format(i)
+            f"file:///show/seq/shot/rndr/show_shot.{i:04}.exr"
             for i in range(0, 48, 2)
         ]
         generated_urls_zero_first = [
@@ -527,7 +536,7 @@ class ImageSequenceReferenceTests(
 
         self.assertEqual(ref.frame_range_for_time_range(time_range), (13, 29))
 
-    def test_frame_range_for_time_range_out_of_bounds(self):
+    def test_frame_range_for_time_range_out_of_available_image_bounds(self):
         ref = otio.schema.ImageSequenceReference(
             "file:///show/seq/shot/rndr/",
             "show_shot.",
@@ -609,7 +618,7 @@ class ImageSequenceReferenceTests(
         for i in range(1, ref.number_of_images_in_sequence()):
             self.assertEqual(
                 ref.target_url_for_image_number(i),
-                "file:///show/seq/shot/rndr/show_shot.{:04}.exr".format(i - 1),
+                f"file:///show/seq/shot/rndr/show_shot.{i - 1:04}.exr",
             )
 
     def test_target_url_for_image_number_with_missing_timing_info(self):
@@ -671,7 +680,7 @@ class ImageSequenceReferenceTests(
             cln = copy.deepcopy(isr)
             cln = isr.clone()
         except ValueError as exc:
-            self.fail("Cloning raised an exception: {}".format(exc))
+            self.fail(f"Cloning raised an exception: {exc}")
 
         self.assertJsonEqual(isr, cln)
 

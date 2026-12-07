@@ -1,26 +1,5 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Test harness for Item."""
 
@@ -99,6 +78,11 @@ class GapTester(unittest.TestCase, otio_test_utils.OTIOAssertions):
                 )
             )
         )
+
+    def test_available_image_bounds(self):
+        gp = otio.schema.Gap()
+        with self.assertRaises(NotImplementedError):
+            _ = gp.available_image_bounds
 
 
 class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
@@ -256,6 +240,13 @@ class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertIsOTIOEquivalentTo(it, decoded)
         self.assertEqual(decoded.metadata["foo"], it.metadata["foo"])
 
+        foo = it.metadata.pop("foo")
+        self.assertEqual(foo, "bar")
+        foo = it.metadata.pop("foo", "default")
+        self.assertEqual(foo, "default")
+        with self.assertRaises(KeyError):
+            it.metadata.pop("foo")
+
     def test_add_effect(self):
         tr = otio.opentime.TimeRange(
             duration=otio.opentime.RationalTime(10, 1)
@@ -298,9 +289,9 @@ class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             duration=otio.opentime.RationalTime(10, 1)
         )
         it = otio.core.Item(source_range=tr)
-        self.assertEquals(it.enabled, True)
+        self.assertEqual(it.enabled, True)
         it.enabled = False
-        self.assertEquals(it.enabled, False)
+        self.assertEqual(it.enabled, False)
         encoded = otio.adapters.otio_json.write_to_string(it)
         decoded = otio.adapters.otio_json.read_from_string(encoded)
         self.assertIsOTIOEquivalentTo(it, decoded)
@@ -451,7 +442,7 @@ class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.maxDiff = None
         self.assertListEqual(
             ["A", "B", "C", "D"],
-            [item.name for item in timeline.each_clip()]
+            [item.name for item in timeline.find_clips()]
         )
         self.assertListEqual(
             [
@@ -496,7 +487,7 @@ class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
                     )
                 ),
             ],
-            [item.trimmed_range() for item in timeline.each_clip()]
+            [item.trimmed_range() for item in timeline.find_clips()]
         )
 
         self.assertListEqual(
@@ -542,7 +533,7 @@ class ItemTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
                     )
                 ),
             ],
-            [item.visible_range() for item in timeline.each_clip()]
+            [item.visible_range() for item in timeline.find_clips()]
         )
 
 

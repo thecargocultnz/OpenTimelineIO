@@ -1,12 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/timeline.h"
 #include "opentimelineio/clip.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Timeline::Timeline(
-    std::string const&     name,
-    optional<RationalTime> global_start_time,
-    AnyDictionary const&   metadata)
+    std::string const&          name,
+    std::optional<RationalTime> global_start_time,
+    AnyDictionary const&        metadata)
     : SerializableObjectWithMetadata(name, metadata)
     , _global_start_time(global_start_time)
     , _tracks(new Stack("tracks"))
@@ -24,9 +27,9 @@ Timeline::set_tracks(Stack* stack)
 bool
 Timeline::read_from(Reader& reader)
 {
-    return reader.read("tracks", &_tracks) &&
-           reader.read_if_present("global_start_time", &_global_start_time) &&
-           Parent::read_from(reader);
+    return reader.read("tracks", &_tracks)
+           && reader.read_if_present("global_start_time", &_global_start_time)
+           && Parent::read_from(reader);
 }
 
 void
@@ -72,12 +75,15 @@ Timeline::audio_tracks() const
 }
 
 std::vector<SerializableObject::Retainer<Clip>>
-Timeline::clip_if(
-    ErrorStatus*               error_status,
-    optional<TimeRange> const& search_range,
-    bool                       shallow_search) const
+Timeline::find_clips(
+    ErrorStatus*                    error_status,
+    std::optional<TimeRange> const& search_range,
+    bool                            shallow_search) const
 {
-    return _tracks.value->clip_if(error_status, search_range, shallow_search);
+    return _tracks.value->find_clips(
+        error_status,
+        search_range,
+        shallow_search);
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

@@ -1,36 +1,16 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """Implementation of the OTIO internal `Adapter` system.
 
 For information on writing adapters, please consult:
-    https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-adapter.html# # noqa
+https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-adapter.html # noqa
 """
 
 import inspect
 import collections
 import copy
+from typing import List
 
 from .. import (
     core,
@@ -40,19 +20,14 @@ from .. import (
 )
 
 
-try:
-    # Python 3.0+
-    getfullargspec = inspect.getfullargspec
-except AttributeError:
-    getfullargspec = inspect.getargspec
-
-
 @core.register_type
 class Adapter(plugins.PythonPlugin):
     """Adapters convert between OTIO and other formats.
 
-    Note that this class is not subclassed by adapters.  Rather, an adapter is
+    Note that this class is not subclassed by adapters. Rather, an adapter is
     a python module that implements at least one of the following functions:
+
+    .. code-block:: python
 
         write_to_string(input_otio)
         write_to_file(input_otio, filepath) (optionally inferred)
@@ -64,22 +39,19 @@ class Adapter(plugins.PythonPlugin):
     to OTIO.  You should not need to extend this class to create new adapters
     for OTIO.
 
-    For more information:
-    https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-adapter.html# # noqa
+    For more information: https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-adapter.html. # noqa
     """
     _serializable_label = "Adapter.1"
 
     def __init__(
         self,
         name=None,
-        execution_scope=None,
         filepath=None,
         suffixes=None
     ):
         plugins.PythonPlugin.__init__(
             self,
             name,
-            execution_scope,
             filepath
         )
 
@@ -96,7 +68,7 @@ class Adapter(plugins.PythonPlugin):
         return true if adapter supports feature_string, which must be a key
         of the _FEATURE_MAP dictionary.
 
-        Will trigger a call to self.module(), which imports the plugin.
+        Will trigger a call to :meth:`.PythonPlugin.module`, which imports the plugin.
         """
 
         if feature_string.lower() not in _FEATURE_MAP:
@@ -128,13 +100,28 @@ class Adapter(plugins.PythonPlugin):
             media_linker_argument_map or {}
         )
 
+        hook_function_argument_map = copy.deepcopy(
+            hook_function_argument_map or {}
+        )
+        hook_function_argument_map['adapter_arguments'] = copy.deepcopy(
+            adapter_argument_map
+        )
+        hook_function_argument_map['media_linker_argument_map'] = (
+            media_linker_argument_map
+        )
+
+        if self.has_feature("hooks"):
+            adapter_argument_map[
+                "hook_function_argument_map"
+            ] = hook_function_argument_map
+
         result = None
 
         if (
             not self.has_feature("read_from_file") and
             self.has_feature("read_from_string")
         ):
-            with open(filepath, 'r') as fo:
+            with open(filepath, encoding="utf-8") as fo:
                 contents = fo.read()
             result = self._execute_function(
                 "read_from_string",
@@ -148,15 +135,6 @@ class Adapter(plugins.PythonPlugin):
                 **adapter_argument_map
             )
 
-        hook_function_argument_map = copy.deepcopy(
-            hook_function_argument_map or {}
-        )
-        hook_function_argument_map['adapter_arguments'] = copy.deepcopy(
-            adapter_argument_map
-        )
-        hook_function_argument_map['media_linker_argument_map'] = (
-            media_linker_argument_map
-        )
         result = hooks.run(
             "post_adapter_read",
             result,
@@ -203,6 +181,11 @@ class Adapter(plugins.PythonPlugin):
         # Store file path for use in hooks
         hook_function_argument_map['_filepath'] = filepath
 
+        if self.has_feature("hooks"):
+            adapter_argument_map[
+                "hook_function_argument_map"
+            ] = hook_function_argument_map
+
         input_otio = hooks.run("pre_adapter_write", input_otio,
                                extra_args=hook_function_argument_map)
         if (
@@ -210,7 +193,7 @@ class Adapter(plugins.PythonPlugin):
             self.has_feature("write_to_string")
         ):
             result = self.write_to_string(input_otio, **adapter_argument_map)
-            with open(filepath, 'w') as fo:
+            with open(filepath, 'w', encoding="utf-8") as fo:
                 fo.write(result)
             result = filepath
 
@@ -239,13 +222,6 @@ class Adapter(plugins.PythonPlugin):
         **adapter_argument_map
     ):
         """Call the read_from_string function on this adapter."""
-
-        result = self._execute_function(
-            "read_from_string",
-            input_str=input_str,
-            **adapter_argument_map
-        )
-
         hook_function_argument_map = copy.deepcopy(
             hook_function_argument_map or {}
         )
@@ -254,6 +230,17 @@ class Adapter(plugins.PythonPlugin):
         )
         hook_function_argument_map['media_linker_argument_map'] = copy.deepcopy(
             media_linker_argument_map
+        )
+
+        if self.has_feature("hooks"):
+            adapter_argument_map[
+                "hook_function_argument_map"
+            ] = hook_function_argument_map
+
+        result = self._execute_function(
+            "read_from_string",
+            input_str=input_str,
+            **adapter_argument_map
         )
 
         result = hooks.run(
@@ -306,16 +293,24 @@ class Adapter(plugins.PythonPlugin):
             **adapter_argument_map
         )
 
+    def adapter_hook_names(self) -> List[str]:
+        """Returns a list of hooks claimed by the adapter.
+
+        In addition to the hook being declared in the manifest, it should also be
+        returned here, so it can be attributed to the adapter.
+        """
+        if not self.has_feature("hooks"):
+            return []
+        return self._execute_function("adapter_hook_names")
+
     def __str__(self):
         return (
             "Adapter("
             "{}, "
             "{}, "
-            "{}, "
             "{}"
             ")".format(
                 repr(self.name),
-                repr(self.execution_scope),
                 repr(self.filepath),
                 repr(self.suffixes),
             )
@@ -325,12 +320,10 @@ class Adapter(plugins.PythonPlugin):
         return (
             "otio.adapter.Adapter("
             "name={}, "
-            "execution_scope={}, "
             "filepath={}, "
             "suffixes={}"
             ")".format(
                 repr(self.name),
-                repr(self.execution_scope),
                 repr(self.filepath),
                 repr(self.suffixes),
             )
@@ -339,14 +332,15 @@ class Adapter(plugins.PythonPlugin):
     def plugin_info_map(self):
         """Adds extra adapter-specific information to call to the parent fn."""
 
-        result = super(Adapter, self).plugin_info_map()
+        result = super().plugin_info_map()
 
         features = collections.OrderedDict()
         result["supported features"] = features
 
         for feature in sorted(_FEATURE_MAP.keys()):
-            if feature in ["read", "write"]:
+            if feature in ["read", "write", "hooks"]:
                 continue
+
             if self.has_feature(feature):
                 features[feature] = collections.OrderedDict()
 
@@ -355,13 +349,21 @@ class Adapter(plugins.PythonPlugin):
                 for fn_name in _FEATURE_MAP[feature]:
                     if hasattr(self.module(), fn_name):
                         fn = getattr(self.module(), fn_name)
-                        args = getfullargspec(fn)
+                        args = inspect.getfullargspec(fn)
                         docs = inspect.getdoc(fn)
                         break
 
                 if args:
                     features[feature]["args"] = args.args
                     features[feature]["doc"] = docs
+
+        # check if there are any adapter specific-hooks and get their names
+        if self.has_feature("hooks"):
+            adapter_hooks_names_fn = getattr(
+                self.module(), _FEATURE_MAP["hooks"][0], None
+            )
+            if adapter_hooks_names_fn:
+                features["hooks"] = adapter_hooks_names_fn()
 
         return result
 
@@ -379,13 +381,13 @@ def _with_linked_media_references(
     if not read_otio or not media_linker.from_name(media_linker_name):
         return read_otio
 
-    # not every object the adapter reads has an "each_clip" method, so this
+    # not every object the adapter reads has an "find_clips" method, so this
     # skips objects without one.
-    clpfn = getattr(read_otio, "each_clip", None)
+    clpfn = getattr(read_otio, "find_clips", None)
     if clpfn is None:
         return read_otio
 
-    for cl in read_otio.each_clip():
+    for cl in read_otio.find_clips():
         new_mr = media_linker.linked_media_reference(
             cl,
             media_linker_name,
@@ -405,5 +407,6 @@ _FEATURE_MAP = {
     'read': ['read_from_file', 'read_from_string'],
     'write_to_file': ['write_to_file'],
     'write_to_string': ['write_to_string'],
-    'write': ['write_to_file', 'write_to_string']
+    'write': ['write_to_file', 'write_to_string'],
+    'hooks': ['adapter_hook_names']
 }

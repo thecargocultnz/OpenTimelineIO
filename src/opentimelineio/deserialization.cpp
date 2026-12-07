@@ -1,6 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
+#include "opentimelineio/deserialization.h"
+
 #include "opentime/rationalTime.h"
 #include "opentime/timeRange.h"
 #include "opentime/timeTransform.h"
+#include "opentimelineio/color.h"
 #include "opentimelineio/serializableObject.h"
 #include "opentimelineio/serializableObjectWithMetadata.h"
 #include "stringUtils.h"
@@ -21,7 +27,7 @@
 #    include <windows.h>
 #endif
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 class JSONDecoder : public OTIO_rapidjson::
                         BaseReaderHandler<OTIO_rapidjson::UTF8<>, JSONDecoder>
@@ -53,26 +59,26 @@ public:
         }
     }
 
-    bool Null() { return store(any()); }
-    bool Bool(bool b) { return store(any(b)); }
+    bool Null() { return store(std::any()); }
+    bool Bool(bool b) { return store(std::any(b)); }
 
     // coerce all integer types to int64_t...
-    bool Int(int i) { return store(any(static_cast<int64_t>(i))); }
-    bool Int64(int64_t i) { return store(any(static_cast<int64_t>(i))); }
-    bool Uint(unsigned u) { return store(any(static_cast<int64_t>(u))); }
+    bool Int(int i) { return store(std::any(static_cast<int64_t>(i))); }
+    bool Int64(int64_t i) { return store(std::any(static_cast<int64_t>(i))); }
+    bool Uint(unsigned u) { return store(std::any(static_cast<int64_t>(u))); }
     bool Uint64(uint64_t u)
     {
         /// prevent an overflow
-        return store(any(static_cast<int64_t>(u & 0x7FFFFFFFFFFFFFFF)));
+        return store(std::any(static_cast<int64_t>(u & 0x7FFFFFFFFFFFFFFF)));
     }
 
     // ...and all floating point types to double
-    bool Double(double d) { return store(any(d)); }
+    bool Double(double d) { return store(std::any(d)); }
 
     bool
     String(const char* str, OTIO_rapidjson::SizeType length, bool /* copy */)
     {
-        return store(any(std::string(str, length)));
+        return store(std::any(std::string(str, length)));
     }
 
     bool Key(const char* str, OTIO_rapidjson::SizeType length, bool /* copy */)
@@ -141,7 +147,7 @@ public:
                 AnyVector va;
                 va.swap(top.array);
                 _stack.pop_back();
-                store(any(std::move(va)));
+                store(std::any(std::move(va)));
             }
         }
         return true;
@@ -184,7 +190,7 @@ public:
         return true;
     }
 
-    bool store(any&& a)
+    bool store(std::any&& a)
     {
         if (has_errored())
         {
@@ -216,19 +222,21 @@ public:
         auto e = d.find(key);
         if (e != d.end() && typeid(T) == e->second.type())
         {
-            return &any_cast<const T&>(e->second);
+            return &std::any_cast<const T&>(e->second);
         }
         return nullptr;
     }
 
-    any _root;
+    std::any _root;
 
     void _internal_error(std::string const& err_msg)
     {
         _error_status = ErrorStatus(
             ErrorStatus::INTERNAL_ERROR,
             string_printf(
-                "%s (near line %d)", err_msg.c_str(), _line_number_function()));
+                "%s (near line %d)",
+                err_msg.c_str(),
+                _line_number_function()));
     }
 
     void _error(ErrorStatus const& error_status)
@@ -298,7 +306,7 @@ SerializableObject::Reader::_error(ErrorStatus const& error_status)
     auto        e    = _dict.find("name");
     if (e != _dict.end() && e->second.type() == typeid(std::string))
     {
-        name = any_cast<std::string>(e->second);
+        name = std::any_cast<std::string>(e->second);
     }
 
     _error_function(ErrorStatus(
@@ -326,7 +334,7 @@ SerializableObject::Reader::_fix_reference_ids(
 
 void
 SerializableObject::Reader::_fix_reference_ids(
-    any&                    a,
+    std::any&               a,
     error_function_t const& error_function,
     _Resolver&              resolver,
     int                     line_number)
@@ -334,20 +342,26 @@ SerializableObject::Reader::_fix_reference_ids(
     if (a.type() == typeid(AnyDictionary))
     {
         _fix_reference_ids(
-            any_cast<AnyDictionary&>(a), error_function, resolver, line_number);
+            std::any_cast<AnyDictionary&>(a),
+            error_function,
+            resolver,
+            line_number);
     }
     else if (a.type() == typeid(AnyVector))
     {
-        AnyVector& child_array = any_cast<AnyVector&>(a);
+        AnyVector& child_array = std::any_cast<AnyVector&>(a);
         for (size_t i = 0; i < child_array.size(); i++)
         {
             _fix_reference_ids(
-                child_array[i], error_function, resolver, line_number);
+                child_array[i],
+                error_function,
+                resolver,
+                line_number);
         }
     }
     else if (a.type() == typeid(SerializableObject::ReferenceId))
     {
-        std::string id = any_cast<SerializableObject::ReferenceId>(a).id;
+        std::string id = std::any_cast<SerializableObject::ReferenceId>(a).id;
         auto        e  = resolver.object_for_id.find(id);
         if (e == resolver.object_for_id.end())
         {
@@ -357,7 +371,7 @@ SerializableObject::Reader::_fix_reference_ids(
         }
         else
         {
-            a = any(Retainer<>(e->second));
+            a = std::any(Retainer<>(e->second));
         }
     }
 }
@@ -365,7 +379,9 @@ SerializableObject::Reader::_fix_reference_ids(
 template <typename T>
 bool
 SerializableObject::Reader::_fetch(
-    std::string const& key, T* dest, bool* had_null)
+    std::string const& key,
+    T*                 dest,
+    bool*              had_null)
 {
     auto e = _dict.find(key);
     if (e == _dict.end())
@@ -396,7 +412,7 @@ SerializableObject::Reader::_fetch(
         *had_null = false;
     }
 
-    std::swap(*dest, any_cast<T&>(e->second));
+    std::swap(*dest, std::any_cast<T&>(e->second));
     _dict.erase(e);
     return true;
 }
@@ -413,19 +429,19 @@ SerializableObject::Reader::_fetch(std::string const& key, double* dest)
 
     if (e->second.type() == typeid(double))
     {
-        *dest = any_cast<double>(e->second);
+        *dest = std::any_cast<double>(e->second);
         _dict.erase(e);
         return true;
     }
     else if (e->second.type() == typeid(int))
     {
-        *dest = static_cast<double>(any_cast<int>(e->second));
+        *dest = static_cast<double>(std::any_cast<int>(e->second));
         _dict.erase(e);
         return true;
     }
     else if (e->second.type() == typeid(int64_t))
     {
-        *dest = static_cast<double>(any_cast<int64_t>(e->second));
+        *dest = static_cast<double>(std::any_cast<int64_t>(e->second));
         _dict.erase(e);
         return true;
     }
@@ -452,13 +468,13 @@ SerializableObject::Reader::_fetch(std::string const& key, int64_t* dest)
 
     if (e->second.type() == typeid(int64_t))
     {
-        *dest = any_cast<int64_t>(e->second);
+        *dest = std::any_cast<int64_t>(e->second);
         _dict.erase(e);
         return true;
     }
     else if (e->second.type() == typeid(int))
     {
-        *dest = any_cast<int>(e->second);
+        *dest = std::any_cast<int>(e->second);
         _dict.erase(e);
         return true;
     }
@@ -475,7 +491,8 @@ SerializableObject::Reader::_fetch(std::string const& key, int64_t* dest)
 
 bool
 SerializableObject::Reader::_fetch(
-    std::string const& key, SerializableObject** dest)
+    std::string const&   key,
+    SerializableObject** dest)
 {
     auto e = _dict.find(key);
     if (e == _dict.end())
@@ -501,14 +518,15 @@ SerializableObject::Reader::_fetch(
         return false;
     }
 
-    *dest = any_cast<SerializableObject::Retainer<>>(e->second);
+    *dest = std::any_cast<SerializableObject::Retainer<>>(e->second);
     _dict.erase(e);
     return true;
 }
 
 bool
 SerializableObject::Reader::_type_check(
-    std::type_info const& wanted, std::type_info const& found)
+    std::type_info const& wanted,
+    std::type_info const& found)
 {
     if (wanted != found)
     {
@@ -542,54 +560,78 @@ SerializableObject::Reader::_type_check_so(
     return true;
 }
 
-any
+std::any
 SerializableObject::Reader::_decode(_Resolver& resolver)
 {
     if (_dict.find("OTIO_SCHEMA") == _dict.end())
     {
-        return any(std::move(_dict));
+        return std::any(std::move(_dict));
     }
 
     std::string schema_name_and_version;
 
     if (!_fetch("OTIO_SCHEMA", &schema_name_and_version))
     {
-        return any();
+        return std::any();
     }
 
     if (schema_name_and_version == "RationalTime.1")
     {
         double rate, value;
         return _fetch("rate", &rate) && _fetch("value", &value)
-                   ? any(RationalTime(value, rate))
-                   : any();
+                   ? std::any(RationalTime(value, rate))
+                   : std::any();
     }
     else if (schema_name_and_version == "TimeRange.1")
     {
         RationalTime start_time, duration;
-        return _fetch("start_time", &start_time) &&
-                       _fetch("duration", &duration)
-                   ? any(TimeRange(start_time, duration))
-                   : any();
+        return _fetch("start_time", &start_time)
+                       && _fetch("duration", &duration)
+                   ? std::any(TimeRange(start_time, duration))
+                   : std::any();
+    }
+    else if (schema_name_and_version == "Color.1")
+    {
+        double      r, g, b, a;
+        std::string name;
+        return _fetch("name", &name) && _fetch("r", &r) && _fetch("g", &g)
+                       && _fetch("b", &b) && _fetch("a", &a)
+                   ? std::any(Color(r, g, b, a, name))
+                   : std::any();
     }
     else if (schema_name_and_version == "TimeTransform.1")
     {
         RationalTime offset;
         double       rate, scale;
-        return _fetch("offset", &offset) && _fetch("rate", &rate) &&
-                       _fetch("scale", &scale)
-                   ? any(TimeTransform(offset, scale, rate))
-                   : any();
+        return _fetch("offset", &offset) && _fetch("rate", &rate)
+                       && _fetch("scale", &scale)
+                   ? std::any(TimeTransform(offset, scale, rate))
+                   : std::any();
     }
     else if (schema_name_and_version == "SerializableObjectRef.1")
     {
         std::string ref_id;
         if (!_fetch("id", &ref_id))
         {
-            return any();
+            return std::any();
         }
 
-        return any(SerializableObject::ReferenceId{ ref_id });
+        return std::any(SerializableObject::ReferenceId{ ref_id });
+    }
+    else if (schema_name_and_version == "V2d.1")
+    {
+        double x, y;
+        return _fetch("x", &x) && _fetch("y", &y)
+                   ? std::any(IMATH_NAMESPACE::V2d(x, y))
+                   : std::any();
+    }
+    else if (schema_name_and_version == "Box2d.1")
+    {
+        IMATH_NAMESPACE::V2d min, max;
+        return _fetch("min", &min) && _fetch("max", &max)
+                   ? std::any(
+                         IMATH_NAMESPACE::Box2d(std::move(min), std::move(max)))
+                   : std::any();
     }
     else
     {
@@ -598,15 +640,16 @@ SerializableObject::Reader::_decode(_Resolver& resolver)
         {
             if (!_fetch("OTIO_REF_ID", &ref_id))
             {
-                return any();
+                return std::any();
             }
 
             auto e = resolver.object_for_id.find(ref_id);
             if (e != resolver.object_for_id.end())
             {
                 _error(ErrorStatus(
-                    ErrorStatus::DUPLICATE_OBJECT_REFERENCE, ref_id));
-                return any();
+                    ErrorStatus::DUPLICATE_OBJECT_REFERENCE,
+                    ref_id));
+                return std::any();
             }
         }
 
@@ -615,14 +658,16 @@ SerializableObject::Reader::_decode(_Resolver& resolver)
         int           schema_version;
 
         if (!split_schema_string(
-                schema_name_and_version, &schema_name, &schema_version))
+                schema_name_and_version,
+                &schema_name,
+                &schema_version))
         {
             _error(ErrorStatus(
                 ErrorStatus::MALFORMED_SCHEMA,
                 string_printf(
                     "badly formed schema version string '%s'",
                     schema_name_and_version.c_str())));
-            return any();
+            return std::any();
         }
 
         ErrorStatus error_status;
@@ -639,11 +684,11 @@ SerializableObject::Reader::_decode(_Resolver& resolver)
             }
             resolver.data_for_object.emplace(so, std::move(_dict));
             resolver.line_number_for_object[so] = _line_number;
-            return any(SerializableObject::Retainer<>(so));
+            return std::any(SerializableObject::Retainer<>(so));
         }
 
         _error(error_status);
-        return any();
+        return std::any();
     }
 }
 
@@ -694,6 +739,12 @@ SerializableObject::Reader::read(std::string const& key, TimeRange* value)
 }
 
 bool
+SerializableObject::Reader::read(std::string const& key, Color* value)
+{
+    return _fetch(key, value);
+}
+
+bool
 SerializableObject::Reader::read(std::string const& key, TimeTransform* value)
 {
     return _fetch(key, value);
@@ -711,10 +762,27 @@ SerializableObject::Reader::read(std::string const& key, AnyVector* value)
     return _fetch(key, value);
 }
 
+bool
+SerializableObject::Reader::read(
+    std::string const&    key,
+    IMATH_NAMESPACE::V2d* value)
+{
+    return _fetch(key, value);
+}
+
+bool
+SerializableObject::Reader::read(
+    std::string const&      key,
+    IMATH_NAMESPACE::Box2d* value)
+{
+    return _fetch(key, value);
+}
+
 template <typename T>
 bool
 SerializableObject::Reader::_read_optional(
-    std::string const& key, optional<T>* value)
+    std::string const& key,
+    std::optional<T>*  value)
 {
     bool had_null;
     T    result;
@@ -723,51 +791,75 @@ SerializableObject::Reader::_read_optional(
         return false;
     }
 
-    *value = had_null ? optional<T>() : optional<T>(result);
+    *value = had_null ? std::optional<T>() : std::optional<T>(result);
     return true;
 }
 bool
-SerializableObject::Reader::read(std::string const& key, optional<bool>* value)
-{
-    return _read_optional(key, value);
-}
-
-bool
-SerializableObject::Reader::read(std::string const& key, optional<int>* value)
+SerializableObject::Reader::read(
+    std::string const&   key,
+    std::optional<bool>* value)
 {
     return _read_optional(key, value);
 }
 
 bool
 SerializableObject::Reader::read(
-    std::string const& key, optional<double>* value)
+    std::string const&  key,
+    std::optional<int>* value)
 {
     return _read_optional(key, value);
 }
 
 bool
 SerializableObject::Reader::read(
-    std::string const& key, optional<RationalTime>* value)
+    std::string const&     key,
+    std::optional<double>* value)
 {
     return _read_optional(key, value);
 }
 
 bool
 SerializableObject::Reader::read(
-    std::string const& key, optional<TimeRange>* value)
+    std::string const&           key,
+    std::optional<RationalTime>* value)
 {
     return _read_optional(key, value);
 }
 
 bool
 SerializableObject::Reader::read(
-    std::string const& key, optional<TimeTransform>* value)
+    std::string const&        key,
+    std::optional<TimeRange>* value)
 {
     return _read_optional(key, value);
 }
 
 bool
-SerializableObject::Reader::read(std::string const& key, any* value)
+SerializableObject::Reader::read(
+    std::string const&    key,
+    std::optional<Color>* value)
+{
+    return _read_optional(key, value);
+}
+
+bool
+SerializableObject::Reader::read(
+    std::string const&            key,
+    std::optional<TimeTransform>* value)
+{
+    return _read_optional(key, value);
+}
+
+bool
+SerializableObject::Reader::read(
+    std::string const&                     key,
+    std::optional<IMATH_NAMESPACE::Box2d>* value)
+{
+    return _read_optional(key, value);
+}
+
+bool
+SerializableObject::Reader::read(std::string const& key, std::any* value)
 {
     auto e = _dict.find(key);
     if (e == _dict.end())
@@ -785,7 +877,9 @@ SerializableObject::Reader::read(std::string const& key, any* value)
 
 bool
 deserialize_json_from_string(
-    std::string const& input, any* destination, ErrorStatus* error_status)
+    std::string const& input,
+    std::any*          destination,
+    ErrorStatus*       error_status)
 {
     OTIO_rapidjson::Reader                            reader;
     OTIO_rapidjson::StringStream                      ss(input.c_str());
@@ -824,7 +918,9 @@ deserialize_json_from_string(
 
 bool
 deserialize_json_from_file(
-    std::string const& file_name, any* destination, ErrorStatus* error_status)
+    std::string const& file_name,
+    std::any*          destination,
+    ErrorStatus*       error_status)
 {
 
     FILE* fp = nullptr;
@@ -889,4 +985,4 @@ deserialize_json_from_file(
     return true;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

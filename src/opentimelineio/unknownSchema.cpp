@@ -1,9 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/unknownSchema.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 UnknownSchema::UnknownSchema(
-    std::string const& original_schema_name, int original_schema_version)
+    std::string const& original_schema_name,
+    int                original_schema_version)
     : _original_schema_name(original_schema_name)
     , _original_schema_version(original_schema_version)
 {}
@@ -40,4 +44,4 @@ UnknownSchema::is_unknown_schema() const
     return true;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

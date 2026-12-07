@@ -1,37 +1,35 @@
 # Quickstart
 
-This is for users who wish to get started using the "OTIOView" application to inspect the contents of editorial timelines.
-
 **Note** This guide assumes that you are working inside a [virtualenv](https://virtualenv.pypa.io/en/latest/).
-
-## Install Prerequisites
-
-OTIOView has an additional prerequisite to OTIO:
-
-- Try `python -m pip install PySide2`
-- If that doesn't work, try downloading PySide2 here: <a href="https://wiki.qt.io/Qt_for_Python" target="_blank">https://wiki.qt.io/Qt_for_Python</a>
-
-You probably want the prebuilt binary for your platform.  PySide2 generally includes a link to the appropriate version of Qt as well.
 
 ## Install OTIO
 
 - `python -m pip install opentimelineio`
 
-## Configure Environment Variables for extra adapters
+## Setup Any Additional Adapters You May Want
 
-By default, when you install OTIO you will only get the "Core" adapters, which include CMX EDL, Final Cut Pro 7 XML, and the built in JSON format.  In order to get access to the "contrib" adapters (which includes the maya sequencer, rv and others) you'll need to set some environment variables.  If you need support for these formats, please consult the 
-<a href="adapters.html" target="_blank"> Adapters documentation page for details</a>
+A default OTIO installation includes only the "Core" adapters, which include the native OTIO JSON format (`.otio`), OpenTimelineIO directory bundles (`.otiod`), and OpenTimelineIO ZIP bundles (`.otiod`).
 
-## Run OTIOView
+A curated list of adapters for popular file formats like EDL, AAF, ALE, and FCP XML can be installed using the [OpenTimelineIO Plugins package in PyPI](https://pypi.org/project/OpenTimelineIO-Plugins/). These plugins can also be individually installed from their PyPI packages.
 
-Once you have pip installed OpenTimelineIO, you should be able to run:
+For more information, see the [Adapters](./adapters) section.
 
-+ `otioview path/to/your/file.edl`
+
+## Timeline Viewers
+OpenTimelineIO provides applications to view timelines in a graphical interface.
+
+### Raven
+[Raven](https://github.com/OpenTimelineIO/raven) is the preferred application and replaces OTIOView as the main 
+application for viewing timelines.
+
+### OTIOView
+[OTIOView](https://github.com/OpenTimelineIO/otioview) has been moved to its own repository so those who rely on it 
+still have access to it.
 
 # Developer Quickstart
 
 Get the source and submodules:
-+ `git clone git@github.com:PixarAnimationStudios/OpenTimelineIO.git`
++ `git clone git@github.com:AcademySoftwareFoundation/OpenTimelineIO.git`
 
 Before reading further, it is good to note that there is two parts to the
 C++ code: the OTIO C++ library that you can use in your C++ projects,
@@ -63,7 +61,7 @@ with OpenTimelineIO due to spaces in the path.
 
 ## To build OTIO for Python development:
 
-+ `python -m pip install .`
++ `python -m pip install -e .`
 
 ## To build OTIO for both C++ and Python development:
 
@@ -106,7 +104,7 @@ To use opentime without opentimelineio, link with -lopentime instead, and compil
 
 # Debugging Quickstart
 
-### Linux / GDB / LLDB
+## Linux / GDB / LLDB
 
 To compile in debug mode, set the `OTIO_CXX_DEBUG_BUILD` environment variable to any value
 and then `python -m pip install`.
@@ -129,17 +127,17 @@ One handy tip is that you can trigger a breakpoint in gdb by inserting a SIGINT:
 
 GDB will automatically break when it hits the SIGINT line.
 
-## How to Generate the C++ Documentation: 
+# How to Generate the C++ Documentation:
 
-### Mac / Linux
+## Mac / Linux
 
-The doxygen docs can be generated with the following commands: 
+The doxygen docs can be generated with the following commands:
 
 ```
 cd doxygen ; doxygen config/dox_config ; cd ..
 ```
 
-Another option is to trigger the make target: 
+Another option is to trigger the make target:
 
 ```
 make doc-cpp

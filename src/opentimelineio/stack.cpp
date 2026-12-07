@@ -1,15 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/stack.h"
 #include "opentimelineio/clip.h"
 #include "opentimelineio/vectorIndexing.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Stack::Stack(
-    std::string const&          name,
-    optional<TimeRange> const&  source_range,
-    AnyDictionary const&        metadata,
-    std::vector<Effect*> const& effects,
-    std::vector<Marker*> const& markers)
+    std::string const&              name,
+    std::optional<TimeRange> const& source_range,
+    AnyDictionary const&            metadata,
+    std::vector<Effect*> const&     effects,
+    std::vector<Marker*> const&     markers)
     : Parent(name, source_range, metadata, effects, markers)
 {}
 
@@ -76,9 +79,29 @@ Stack::range_of_all_children(ErrorStatus* error_status) const
     return result;
 }
 
+std::vector<SerializableObject::Retainer<Composable>>
+Stack::children_in_range(
+    TimeRange const& search_range,
+    ErrorStatus*     error_status) const
+{
+    std::vector<SerializableObject::Retainer<Composable>> children;
+    for (const auto& child: this->children())
+    {
+        if (const auto& item = dynamic_retainer_cast<Item>(child))
+        {
+            const auto range = item->trimmed_range_in_parent(error_status);
+            if (range.has_value() && range.value().intersects(search_range))
+            {
+                children.push_back(child);
+            }
+        }
+    }
+    return children;
+}
+
 TimeRange
-Stack::trimmed_range_of_child_at_index(
-    int index, ErrorStatus* error_status) const
+Stack::trimmed_range_of_child_at_index(int index, ErrorStatus* error_status)
+    const
 {
     auto range = range_of_child_at_index(index, error_status);
     if (is_error(error_status) || !source_range())
@@ -88,7 +111,8 @@ Stack::trimmed_range_of_child_at_index(
 
     const TimeRange sr = *source_range();
     return TimeRange(
-        sr.start_time(), std::min(range.duration(), sr.duration()));
+        sr.start_time(),
+        std::min(range.duration(), sr.duration()));
 }
 
 TimeRange
@@ -109,13 +133,36 @@ Stack::available_range(ErrorStatus* error_status) const
     return TimeRange(RationalTime(0, duration.rate()), duration);
 }
 
-std::vector<SerializableObject::Retainer<Clip>>
-Stack::clip_if(
-    ErrorStatus*               error_status,
-    optional<TimeRange> const& search_range,
-    bool                       shallow_search) const
+std::optional<IMATH_NAMESPACE::Box2d>
+Stack::available_image_bounds(ErrorStatus* error_status) const
 {
-    return children_if<Clip>(error_status, search_range, shallow_search);
+    std::optional<IMATH_NAMESPACE::Box2d> box;
+    bool                                  found_first_child = false;
+    for (auto clip: find_children<Clip>(error_status))
+    {
+        std::optional<IMATH_NAMESPACE::Box2d> child_box;
+        if (auto clip_box = clip->available_image_bounds(error_status))
+        {
+            child_box = clip_box;
+        }
+        if (is_error(error_status))
+        {
+            return std::optional<IMATH_NAMESPACE::Box2d>();
+        }
+        if (child_box)
+        {
+            if (found_first_child)
+            {
+                box->extendBy(*child_box);
+            }
+            else
+            {
+                box               = child_box;
+                found_first_child = true;
+            }
+        }
+    }
+    return box;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

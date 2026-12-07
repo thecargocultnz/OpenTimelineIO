@@ -1,27 +1,7 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 import unittest
 import os
@@ -35,6 +15,41 @@ TRANSITION_EXAMPLE_PATH = os.path.join(SAMPLE_DATA_DIR, "transition_test.otio")
 
 
 class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
+
+    def test_trimmed_range_of_nested_child(self):
+        rt = otio.opentime.RationalTime
+        tr = otio.opentime.TimeRange
+        clip = otio.schema.Clip(source_range=tr(rt(100, 24), rt(50, 24)))
+        track = otio.schema.Track(children=[
+            otio.schema.Gap(duration=rt(10, 24)), clip
+        ])
+        stack = otio.schema.Stack(children=[track])
+        outer_track = otio.schema.Track(children=[
+            otio.schema.Gap(duration=rt(20, 24)), stack
+        ])
+        timeline = otio.schema.Timeline(tracks=[outer_track])
+
+        for ancestor, start in (
+            (track, 10),
+            (stack, 10),
+            (outer_track, 30),
+            (timeline.tracks, 30),
+        ):
+            with self.subTest(ancestor=type(ancestor).__name__, start=start):
+                self.assertEqual(
+                    ancestor.trimmed_range_of_child(clip),
+                    tr(rt(start, 24), rt(50, 24)),
+                )
+
+        # A source range on the outermost stack still clips the result.
+        timeline.tracks.source_range = tr(rt(0, 24), rt(40, 24))
+        self.assertEqual(
+            timeline.tracks.trimmed_range_of_child(clip),
+            tr(rt(30, 24), rt(10, 24)),
+        )
+
+        timeline.tracks.source_range = tr(rt(0, 24), rt(20, 24))
+        self.assertIsNone(timeline.tracks.trimmed_range_of_child(clip))
 
     def test_cons(self):
         it = otio.core.Item()
@@ -50,9 +65,9 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertEqual([i for i in co], [it])
         self.assertEqual(len(co), 1)
 
-        self.assertEqual(list(co.each_child()), [it])
+        self.assertEqual(list(co.find_children()), [it])
         self.assertEqual(
-            list(co.each_child(descended_from_type=otio.schema.Clip)),
+            list(co.find_children(descended_from_type=otio.schema.Clip)),
             []
         )
 
@@ -144,7 +159,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         co2.append(it)
         self.assertIs(it.parent(), co2)
 
-    def test_each_child_recursion(self):
+    def test_find_children_recursion(self):
         tl = otio.schema.Timeline(name="TL")
 
         tr1 = otio.schema.Track(name="tr1")
@@ -180,13 +195,13 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertEqual(2, len(st))
         self.assertEqual(2, len(tr3))
 
-        clips = list(tl.each_clip())
+        clips = list(tl.find_clips())
         self.assertListEqual(
             [c1, c2, c3, c4, c5, c6, c7, c8],
             clips
         )
 
-        all_tracks = list(tl.each_child(
+        all_tracks = list(tl.find_children(
             descended_from_type=otio.schema.Track
         ))
         self.assertListEqual(
@@ -194,7 +209,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             all_tracks
         )
 
-        all_stacks = list(tl.each_child(
+        all_stacks = list(tl.find_children(
             descended_from_type=otio.schema.Stack
         ))
         self.assertListEqual(
@@ -202,13 +217,13 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             all_stacks
         )
 
-        all_children = list(tl.each_child())
+        all_children = list(tl.find_children())
         self.assertListEqual(
             [tr1, c1, c2, c3, tr2, c4, c5, st, c6, tr3, c7, c8],
             all_children
         )
 
-    def test_each_child_options(self):
+    def test_find_children_options(self):
         tl = otio.schema.Timeline(name="tl")
         tr = otio.schema.Track(name="tr")
         tl.tracks.append(tr)
@@ -249,7 +264,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertListEqual(
             [c1],
             list(
-                tr.each_child(
+                tr.find_children(
                     search_range=otio.opentime.TimeRange(
                         start_time=otio.opentime.RationalTime(value=0, rate=24),
                         duration=otio.opentime.RationalTime(value=50, rate=24)
@@ -260,7 +275,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertListEqual(
             [c2],
             list(
-                tr.each_child(
+                tr.find_children(
                     search_range=otio.opentime.TimeRange(
                         start_time=otio.opentime.RationalTime(value=50, rate=24),
                         duration=otio.opentime.RationalTime(value=50, rate=24)
@@ -271,7 +286,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertListEqual(
             [c1, c2],
             list(
-                tr.each_child(
+                tr.find_children(
                     search_range=otio.opentime.TimeRange(
                         start_time=otio.opentime.RationalTime(value=0, rate=24),
                         duration=otio.opentime.RationalTime(value=100, rate=24)
@@ -282,7 +297,7 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertListEqual(
             [c1, c2, st, c3],
             list(
-                tr.each_child(
+                tr.find_children(
                     search_range=otio.opentime.TimeRange(
                         start_time=otio.opentime.RationalTime(value=25, rate=24),
                         duration=otio.opentime.RationalTime(value=100, rate=24)
@@ -294,18 +309,18 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         # Test descended from type
         self.assertListEqual(
             [c1, c2, c3],
-            list(tl.each_child(descended_from_type=otio.schema.Clip))
+            list(tl.find_children(descended_from_type=otio.schema.Clip))
         )
         self.assertListEqual(
             [st],
-            list(tl.each_child(descended_from_type=otio.schema.Stack))
+            list(tl.find_children(descended_from_type=otio.schema.Stack))
         )
 
         # Test shallow search
         self.assertListEqual(
             [c1, c2],
             list(
-                tr.each_child(
+                tr.find_children(
                     descended_from_type=otio.schema.Clip,
                     shallow_search=True
                 )
@@ -377,6 +392,42 @@ class CompositionTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertNotIn(cl, st)
         self.assertIn(cl2, st)
 
+    def test_has_clip(self):
+        st = otio.schema.Stack(name="ST")
+
+        tr1 = otio.schema.Track(name="tr1")
+        st.append(tr1)
+
+        self.assertFalse(st.has_clips())
+        self.assertFalse(tr1.has_clips())
+
+        c1 = otio.schema.Clip(name="c1")
+        tr1.append(c1)
+
+        self.assertTrue(st.has_clips())
+        self.assertTrue(tr1.has_clips())
+
+        tr2 = otio.schema.Track(name="tr2")
+        st.append(tr2)
+
+        self.assertTrue(st.has_clips())
+        self.assertTrue(tr1.has_clips())
+        self.assertFalse(tr2.has_clips())
+
+        g1 = otio.schema.Gap(name="g1")
+        tr2.append(g1)
+
+        self.assertTrue(st.has_clips())
+        self.assertTrue(tr1.has_clips())
+        self.assertFalse(tr2.has_clips())
+
+        c2 = otio.schema.Clip(name="c2")
+        tr2.append(c2)
+
+        self.assertTrue(st.has_clips())
+        self.assertTrue(tr1.has_clips())
+        self.assertTrue(tr2.has_clips())
+
 
 class StackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
 
@@ -416,6 +467,7 @@ class StackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
             "name=" + repr(st.name) + ", " +
             "children=" + repr(list(st)) + ", " +
             "source_range=" + repr(st.source_range) + ", " +
+            "color=None, "
             "metadata=" + repr(st.metadata) +
             ")"
         )
@@ -650,6 +702,9 @@ class StackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         with self.assertRaises(otio.exceptions.NotAChildError):
             otio.schema.Clip().trimmed_range_in_parent()
 
+        with self.assertRaises(otio.exceptions.NotAChildError):
+            otio.schema.Clip().range_in_parent()
+
     def test_transformed_time(self):
         st = otio.schema.Stack(
             name="foo",
@@ -764,6 +819,139 @@ class StackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
             otio.opentime.RationalTime(50, 24)
         )
 
+    def test_available_image_bounds_single_clip(self):
+        st = otio.schema.Stack(name="foo", children=[
+            otio.schema.Gap(name="GAP1")
+        ])
+
+        # There's noting valid, we should have no available_image_bounds
+        self.assertEqual(st.available_image_bounds, None)
+
+        clip = otio.schema.Clip(
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(1, 1),
+                    otio.schema.V2d(2, 2)
+                ),
+                target_url="/var/tmp/test.mov"
+            ),
+            name="clip1"
+        )
+
+        # The Stack available_image_bounds should be equal to
+        # the single clip that's in it
+        st.append(clip)
+        self.assertEqual(st.available_image_bounds, clip.available_image_bounds)
+
+    def test_available_image_bounds_multi_clip(self):
+        st = otio.schema.Stack(name="foo", children=[
+            otio.schema.Gap(name="GAP1"),
+            otio.schema.Clip(
+                media_reference=otio.schema.ExternalReference(
+                    available_image_bounds=otio.schema.Box2d(
+                        otio.schema.V2d(1, 1),
+                        otio.schema.V2d(2, 2)
+                    ),
+                    target_url="/var/tmp/test.mov"
+                ),
+                name="clip1"
+            ),
+            otio.schema.Gap(name="GAP2"),
+            otio.schema.Clip(
+                media_reference=otio.schema.ExternalReference(
+                    available_image_bounds=otio.schema.Box2d(
+                        otio.schema.V2d(2, 2),
+                        otio.schema.V2d(3, 3)
+                    ),
+                    target_url="/var/tmp/test.mov"
+                ),
+                name="clip2"
+            ),
+            otio.schema.Gap(name="GAP3"),
+            otio.schema.Clip(
+                media_reference=otio.schema.ExternalReference(
+                    available_image_bounds=otio.schema.Box2d(
+                        otio.schema.V2d(3, 3),
+                        otio.schema.V2d(4, 4)
+                    ),
+                    target_url="/var/tmp/test.mov"
+                ),
+                name="clip3"
+            ),
+            otio.schema.Gap(name="GAP4")
+        ])
+
+        # The Stack available_image_bounds should cover the overlapping boxes,
+        # the gaps should be ignored
+        self.assertEqual(st.available_image_bounds,
+                         otio.schema.Box2d(
+                             otio.schema.V2d(1, 1),
+                             otio.schema.V2d(4, 4)
+                         )
+                         )
+
+    def test_available_image_bounds_multi_layer(self):
+        tr1 = otio.schema.Track(name="tr1", children=[
+            otio.schema.Gap(name="GAP1")
+        ])
+        st = otio.schema.Stack(name="foo", children=[tr1])
+
+        self.assertEqual(st.available_image_bounds, tr1.available_image_bounds)
+        self.assertEqual(st.available_image_bounds, None)
+
+        cl1 = otio.schema.Clip(
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(0, 0),
+                    otio.schema.V2d(2, 2)
+                ),
+                target_url="/var/tmp/test.mov"
+            ),
+            name="clip1"
+        )
+        tr1.append(cl1)
+
+        self.assertEqual(st.available_image_bounds, cl1.available_image_bounds)
+        self.assertEqual(st.available_image_bounds, tr1.available_image_bounds)
+
+        tr2 = otio.schema.Track(name="tr2", children=[
+            otio.schema.Gap(name="GAP2")
+        ])
+        st.append(tr2)
+
+        self.assertEqual(st.available_image_bounds, cl1.available_image_bounds)
+        self.assertEqual(st.available_image_bounds, tr1.available_image_bounds)
+
+        cl2 = otio.schema.Clip(
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(1, 1),
+                    otio.schema.V2d(3, 3)
+                ),
+                target_url="/var/tmp/test.mov"
+            ),
+            name="clip2"
+        )
+        tr2.append(cl2)
+
+        # Each track should have available_image_bounds equal to its single clip,
+        # but the stack available_image_bounds should use both tracks
+        self.assertEqual(tr1.available_image_bounds, cl1.available_image_bounds)
+        self.assertEqual(tr2.available_image_bounds, cl2.available_image_bounds)
+
+        union = st.available_image_bounds
+        self.assertEqual(union,
+                         otio.schema.Box2d(
+                             otio.schema.V2d(0, 0),
+                             otio.schema.V2d(3, 3)
+                         )
+                         )
+
+        # Appending a track with no available_image_bounds should do nothing
+        st.append(otio.schema.Track())
+        union2 = st.available_image_bounds
+        self.assertEqual(union, union2)
+
 
 class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
 
@@ -794,6 +982,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
             "name=" + repr(sq.name) + ", " +
             "children=" + repr(list(sq)) + ", " +
             "source_range=" + repr(sq.source_range) + ", " +
+            "color=None, " +
             "metadata=" + repr(sq.metadata) +
             ")"
         )
@@ -848,6 +1037,16 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         sq = otio.schema.Track(children=[it])
         del sq
         self.assertIsNone(it.parent())
+
+    def test_orphan_is_not_descended_from_composition(self):
+        stack = otio.schema.Stack()
+        orphan = otio.schema.Clip()
+
+        with self.assertRaises(otio.exceptions.NotAChildError):
+            stack.range_of_child(orphan)
+
+        with self.assertRaises(otio.exceptions.NotAChildError):
+            stack.trimmed_range_of_child(orphan)
 
     def test_transactional(self):
         item = otio.core.Item()
@@ -1220,11 +1419,11 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertListEqual(
             [
                 outer_track.range_of_child(clip)
-                for clip in outer_track.each_clip()
+                for clip in outer_track.find_clips()
             ],
             [
                 long_track.range_of_child(clip)
-                for clip in long_track.each_clip()
+                for clip in long_track.find_clips()
             ]
         )
 
@@ -1307,7 +1506,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
 
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(-1, 24)
                     )
@@ -1317,7 +1516,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(0, 24)
                     )
@@ -1327,7 +1526,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(49, 24)
                     )
@@ -1337,7 +1536,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(50, 24)
                     )
@@ -1347,7 +1546,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(99, 24)
                     )
@@ -1357,7 +1556,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(100, 24)
                     )
@@ -1367,7 +1566,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(149, 24)
                     )
@@ -1377,7 +1576,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         self.assertEqual(
             list(
-                sq.each_clip(
+                sq.find_clips(
                     otio.opentime.TimeRange(
                         otio.opentime.RationalTime(150, 24)
                     )
@@ -1544,7 +1743,7 @@ class TrackTest(unittest.TestCase, otio_test_utils.OTIOAssertions):
         mp = tr.range_of_all_children()
 
         # fetch all the valid children that should be in the map
-        vc = list(tr.each_clip())
+        vc = list(tr.find_clips())
 
         self.assertEqual(mp[vc[0]].start_time.value, 0)
         self.assertEqual(mp[vc[1]].start_time, mp[vc[0]].duration)
@@ -1608,7 +1807,7 @@ class EdgeCases(unittest.TestCase):
 
         # test recursive iteration
         previous = None
-        for item in track.each_clip():
+        for item in track.find_clips():
             self.assertEqual(
                 track.range_of_child(item),
                 item.range_in_parent()
@@ -1638,7 +1837,7 @@ class EdgeCases(unittest.TestCase):
 
         # compare recursive to iteration by index
         previous = None
-        for i, item in enumerate(track.each_clip()):
+        for i, item in enumerate(track.find_clips()):
             self.assertEqual(
                 track.range_of_child(item),
                 track.range_of_child_at_index(i)
@@ -1956,13 +2155,13 @@ class NestingTest(unittest.TestCase):
                 "got {}".format(playhead, expected_val, measured_val)
             )
 
-            # then test each_child
+            # then test find_clips
             search_range = otio.opentime.TimeRange(
                 otio.opentime.RationalTime(frame, 24),
                 # with a 0 duration, should have the same result as above
             )
 
-            item = list(sq.each_clip(search_range))[0]
+            item = list(sq.find_clips(search_range))[0]
             mediaframe = sq.transformed_time(playhead, item)
 
             measured_val = (item.name, otio.opentime.to_frames(mediaframe, 24))

@@ -1,42 +1,13 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
-
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 import math
 import os
 import sys
 import unittest
 
-# handle python2 vs python3 difference
-try:
-    from tempfile import TemporaryDirectory  # noqa: F401
-    import tempfile
-except ImportError:
-    # XXX: python2.7 only
-    from backports import tempfile
+import tempfile
 
 import opentimelineio as otio
 import opentimelineio.test_utils as otio_test_utils
@@ -81,18 +52,14 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertEqual(md["neg_smallest_int64"], -2147483648)
         self.assertEqual(md["negverybig"], -3450100000)
 
-        big_int_type = int
-        if sys.version_info[0] < 3:
-            big_int_type = long  # noqa: F821
-
         # from memory
         supported_integers = [
             # name       value to enter
-            ('minint32', -big_int_type(2**31 - 1)),
-            ('maxint32', big_int_type(2**31 - 1)),
-            ('maxuint32', big_int_type(2**32 - 1)),
-            ('minint64', -big_int_type(2**63 - 1)),
-            ('maxint64', big_int_type(2**63 - 1)),
+            ('minint32', -int(2**31 - 1)),
+            ('maxint32', int(2**31 - 1)),
+            ('maxuint32', int(2**32 - 1)),
+            ('minint64', -int(2**63 - 1)),
+            ('maxint64', int(2**63 - 1)),
         ]
 
         for (name, value) in supported_integers:
@@ -108,11 +75,11 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             )
             self.assertEqual(
                 type(md[name]),
-                big_int_type,
+                int,
                 "{} didn't match expected type: got {} expected {}".format(
                     name,
                     type(md[name]),
-                    big_int_type
+                    int
                 )
             )
 
@@ -166,7 +133,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         for (name, value) in supported_doubles:
             md[name] = value
 
-            # float('nan') != float('nan'), so need ot test isnan(value) instead
+            # float('nan') != float('nan'), so need to test isnan(value) instead
             if not math.isnan(value):
                 self.assertEqual(
                     md[name],
@@ -183,7 +150,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             else:
                 self.assertTrue(
                     math.isnan(md[name]),
-                    "Expected {} to be a nan, got {}".format(name, md[name])
+                    f"Expected {name} to be a nan, got {md[name]}"
                 )
 
             self.assertEqual(
@@ -204,7 +171,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
                 )
             except Exception as e:
                 self.fail(
-                    "A problem occured when attempting to serialize {} "
+                    "A problem occurred when attempting to serialize {} "
                     "with value: {}.  Error message was: {}".format(
                         name,
                         value,
@@ -219,7 +186,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
                 )
             except Exception as e:
                 self.fail(
-                    "A problem occured when attempting to serialize {} "
+                    "A problem occurred when attempting to serialize {} "
                     "with value: {}.  Error message was: {}".format(
                         name,
                         value,
@@ -268,7 +235,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         for (name, value, exc) in unsupported_values:
             with self.assertRaises(
                     exc,
-                    msg="Expected {} to raise an exception.".format(name)
+                    msg=f"Expected {name} to raise an exception."
             ):
                 md[name] = value
 
@@ -278,10 +245,6 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         md = result.tracks[0][0].metadata['unicode']
 
         utf8_test_str = "Viel glück und hab spaß!"
-
-        # python2
-        if sys.version_info[0] < 3:
-            utf8_test_str = utf8_test_str.decode('utf8')
 
         self.assertEqual(md['utf8'], utf8_test_str)
 
@@ -295,7 +258,6 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertIsOTIOEquivalentTo(tl, decoded)
         self.assertEqual(tl.metadata, decoded.metadata)
 
-    @unittest.skipIf(sys.version_info < (3, 0), "unicode does funny things in python2")
     def test_unicode_file_name(self):
         with tempfile.TemporaryDirectory() as temp_dir:
 
@@ -343,6 +305,54 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             tl.tracks[0].range_of_child_at_index(0)
         )
 
+    def test_available_image_bounds(self):
+        track = otio.schema.Track(name="test_track")
+        tl = otio.schema.Timeline("test_timeline", tracks=[track])
+
+        # three clips, each successive clip partially overlaps the previous
+        cl = otio.schema.Clip(
+            name="test clip1",
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(0.0, 0.0),
+                    otio.schema.V2d(1.0, 1.0)
+                ),
+                target_url="/var/tmp/test.mov"
+            )
+        )
+        cl2 = otio.schema.Clip(
+            name="test clip2",
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(1.0, 1.0),
+                    otio.schema.V2d(2.0, 2.0)
+                ),
+                target_url="/var/tmp/test.mov"
+            )
+        )
+        cl3 = otio.schema.Clip(
+            name="test clip3",
+            media_reference=otio.schema.ExternalReference(
+                available_image_bounds=otio.schema.Box2d(
+                    otio.schema.V2d(2.0, 2.0),
+                    otio.schema.V2d(3.0, 3.0)
+                ),
+                target_url="/var/tmp/test.mov"
+            )
+        )
+        gap = otio.schema.Gap(name="gap")
+
+        tl.tracks[0].append(cl)
+        tl.tracks[0].extend([cl2, cl3, gap])
+
+        union = otio.schema.Box2d(
+            otio.schema.V2d(0.0, 0.0),
+            otio.schema.V2d(3.0, 3.0)
+        )
+
+        # union should be overlapping area, gap should be ignored
+        self.assertEqual(tl.tracks[0].available_image_bounds, union)
+
     def test_iterators(self):
         self.maxDiff = None
         track = otio.schema.Track(name="test_track")
@@ -382,27 +392,27 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         )
         tl.tracks[0].append(cl)
         tl.tracks[0].extend([cl2, cl3])
-        self.assertEqual([cl, cl2, cl3], list(tl.each_clip()))
+        self.assertEqual([cl, cl2, cl3], list(tl.find_clips()))
 
         rt_start = otio.opentime.RationalTime(0, 24)
         rt_end = otio.opentime.RationalTime(1, 24)
         search_range = otio.opentime.TimeRange(rt_start, rt_end)
-        self.assertEqual([cl], list(tl.each_clip(search_range)))
+        self.assertEqual([cl], list(tl.find_clips(search_range)))
 
         # check to see if full range works
         search_range = tl.tracks.trimmed_range()
-        self.assertEqual([cl, cl2, cl3], list(tl.each_clip(search_range)))
+        self.assertEqual([cl, cl2, cl3], list(tl.find_clips(search_range)))
 
         # just one clip
         search_range = cl2.range_in_parent()
-        self.assertEqual([cl2], list(tl.each_clip(search_range)))
+        self.assertEqual([cl2], list(tl.find_clips(search_range)))
 
         # the last two clips
         search_range = otio.opentime.TimeRange(
             start_time=cl2.range_in_parent().start_time,
             duration=cl2.trimmed_range().duration + rt_end
         )
-        self.assertEqual([cl2, cl3], list(tl.each_clip(search_range)))
+        self.assertEqual([cl2, cl3], list(tl.find_clips(search_range)))
 
         # no clips
         search_range = otio.opentime.TimeRange(
@@ -412,7 +422,7 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
             ),
             duration=rt_end
         )
-        self.assertEqual([], list(tl.each_clip(search_range)))
+        self.assertEqual([], list(tl.find_clips(search_range)))
 
     def test_str(self):
         self.maxDiff = None
@@ -530,6 +540,48 @@ class TimelineTests(unittest.TestCase, otio_test_utils.OTIOAssertions):
         self.assertEqual(len(tl.audio_tracks()), 0)
         self.assertEqual(len(tl.video_tracks()), 0)
         self.assertTrue(isinstance(tl.tracks, otio.schema.Stack))
+
+    def test_find_children(self):
+        cl = otio.schema.Clip()
+        tr = otio.schema.Track()
+        tr.append(cl)
+        tl = otio.schema.Timeline()
+        tl.tracks.append(tr)
+        result = tl.find_children(otio.schema.Clip)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0], cl)
+
+    def test_find_children_search_range(self):
+        range = otio.opentime.TimeRange(
+            otio.opentime.RationalTime(0.0, 24.0),
+            otio.opentime.RationalTime(24.0, 24.0))
+        cl0 = otio.schema.Clip()
+        cl0.source_range = range
+        cl1 = otio.schema.Clip()
+        cl1.source_range = range
+        cl2 = otio.schema.Clip()
+        cl2.source_range = range
+        tr = otio.schema.Track()
+        tr.append(cl0)
+        tr.append(cl1)
+        tr.append(cl2)
+        tl = otio.schema.Timeline()
+        tl.tracks.append(tr)
+        result = tl.find_children(otio.schema.Clip, range)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0], cl0)
+
+    def test_find_children_shallow_search(self):
+        cl = otio.schema.Clip()
+        tr = otio.schema.Track()
+        tr.append(cl)
+        tl = otio.schema.Timeline()
+        tl.tracks.append(tr)
+        result = tl.find_children(otio.schema.Clip, shallow_search=True)
+        self.assertEqual(len(result), 0)
+        result = tl.find_children(otio.schema.Clip, shallow_search=False)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0], cl)
 
 
 if __name__ == '__main__':

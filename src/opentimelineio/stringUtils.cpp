@@ -1,29 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
+#include "stringUtils.h"
+
 #include "opentimelineio/serializableObject.h"
-#if defined(__GNUC__) || defined(__clang__)
-#    include <cstdlib>
-#    include <cxxabi.h>
-#    include <memory>
-#else
-#    include <typeinfo>
-#endif
+#include <cstdlib>
+#include <memory>
+#include <typeinfo>
 
-namespace {
-#if defined(__GNUC__) || defined(__clang__)
-std::string
-cxxabi_type_name_for_error_mesage(const char* name)
-{
-    int status = -4; // some arbitrary value to eliminate the compiler warning
-
-    std::unique_ptr<char, void (*)(void*)> res{
-        abi::__cxa_demangle(name, NULL, NULL, &status), std::free
-    };
-
-    return (status == 0) ? res.get() : name;
-}
-#endif
-} // namespace
-
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 std::string
 type_name_for_error_message(std::type_info const& t)
@@ -37,16 +22,11 @@ type_name_for_error_message(std::type_info const& t)
         return "None";
     }
 
-#if defined(__GNUC__) || defined(__clang__)
-    return ::cxxabi_type_name_for_error_mesage(t.name());
-#else
-    // On Windows std::type_info.name() returns a human readable string.
     return t.name();
-#endif
 }
 
 std::string
-type_name_for_error_message(any const& a)
+type_name_for_error_message(std::any const& a)
 {
     return type_name_for_error_message(a.type());
 }
@@ -88,4 +68,4 @@ split_schema_string(
     }
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

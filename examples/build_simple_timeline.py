@@ -1,4 +1,7 @@
 #!/usr/bin/env python
+#
+# SPDX-License-Identifier: Apache-2.0
+# Copyright Contributors to the OpenTimelineIO project
 
 __doc__ = """
 Generate a simple timeline from scratch and write it to the specified path.
@@ -72,7 +75,7 @@ def main():
 
         # attach the reference to the clip
         cl = otio.schema.Clip(
-            name="Clip{}".format(i + 1),
+            name=f"Clip{i + 1}",
             media_reference=ref,
 
             # the source range represents the range of the media that is being

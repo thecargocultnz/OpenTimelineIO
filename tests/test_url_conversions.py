@@ -1,26 +1,5 @@
-#
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 """ Unit tests of functions that convert between file paths and urls. """
 
@@ -29,8 +8,6 @@ import os
 
 import opentimelineio as otio
 
-SAMPLE_DATA_DIR = os.path.join(os.path.dirname(__file__), "sample_data")
-SCREENING_EXAMPLE_PATH = os.path.join(SAMPLE_DATA_DIR, "screening_example.edl")
 MEDIA_EXAMPLE_PATH_REL = os.path.relpath(
     os.path.join(
         os.path.dirname(__file__),
@@ -70,7 +47,17 @@ class TestConversions(unittest.TestCase):
         result = otio.url_utils.filepath_from_url(MEDIA_EXAMPLE_PATH_URL_REL)
 
         # should have reconstructed it by this point
-        self.assertEqual(result, MEDIA_EXAMPLE_PATH_REL)
+        self.assertEqual(os.path.normpath(result), MEDIA_EXAMPLE_PATH_REL)
+
+    def test_non_file_scheme_passes_through(self):
+        # The C++ file_from_url returns None for non-file schemes;
+        # the Python wrapper passes the input through unchanged, matching
+        # the historical Python behavior of not raising on unrecognized
+        # input.
+        self.assertEqual(
+            otio.url_utils.filepath_from_url("http://example.com/foo"),
+            "http://example.com/foo",
+        )
 
 
 if __name__ == "__main__":

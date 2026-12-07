@@ -1,39 +1,13 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# Licensed under the Apache License, Version 2.0 (the "Apache License")
-# with the following modification; you may not use this file except in
-# compliance with the Apache License and the following modification to it:
-# Section 6. Trademarks. is deleted and replaced with:
-#
-# 6. Trademarks. This License does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the Licensor
-#    and its affiliates, except as required to comply with Section 4(c) of
-#    the License and to reproduce the content of the NOTICE file.
-#
-# You may obtain a copy of the Apache License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the Apache License with the above modification is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-# KIND, either express or implied. See the Apache License for the specific
-# language governing permissions and limitations under the Apache License.
-#
 
 import argparse
 import sys
 import copy
 
 import opentimelineio as otio
-
-# on some python interpreters, pkg_resources is not available
-try:
-    import pkg_resources
-except ImportError:
-    pkg_resources = None
 
 __doc__ = """ Python wrapper around OTIO to convert timeline files between \
 formats.
@@ -175,18 +149,13 @@ def _parsed_args():
 
     # print version information to the shell
     if result.version:
-        print("OpenTimelineIO version: {}".format(otio.__version__))
+        print(f"OpenTimelineIO version: {otio.__version__}")
 
-        if pkg_resources:
-            pkg_resource_plugins = list(
-                pkg_resources.iter_entry_points("opentimelineio.plugins")
-            )
-            if pkg_resource_plugins:
-                print("Plugins from pkg_resources:")
-                for plugin in pkg_resource_plugins:
-                    print("   {}".format(plugin.dist))
-            else:
-                print("No pkg_resource plugins installed.")
+        entry_points = otio.plugins.manifest.plugin_entry_points()
+        if entry_points:
+            print("Plugins from installed packages:")
+            for plugin in entry_points:
+                print(f"   {plugin.dist.name} {plugin.dist.version}")
         parser.exit()
 
     if not result.input:
@@ -275,7 +244,7 @@ def main():
         for track in args.tracks.split(","):
             tr = result_tl.tracks[int(track)]
             del result_tl.tracks[int(track)]
-            print("track {0} is of kind: '{1}'".format(track, tr.kind))
+            print(f"track {track} is of kind: '{tr.kind}'")
             result_tracks.append(tr)
         result_tl.tracks = result_tracks
 

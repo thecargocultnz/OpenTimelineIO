@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/serializableCollection.h"
 #include "opentimelineio/clip.h"
 #include "opentimelineio/vectorIndexing.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 SerializableCollection::SerializableCollection(
     std::string const&               name,
@@ -44,7 +47,9 @@ SerializableCollection::insert_child(int index, SerializableObject* child)
 
 bool
 SerializableCollection::set_child(
-    int index, SerializableObject* child, ErrorStatus* error_status)
+    int                 index,
+    SerializableObject* child,
+    ErrorStatus*        error_status)
 {
     index = adjusted_vector_index(index, _children);
     if (index < 0 || index >= int(_children.size()))
@@ -100,12 +105,12 @@ SerializableCollection::write_to(Writer& writer) const
 }
 
 std::vector<SerializableObject::Retainer<Clip>>
-SerializableCollection::clip_if(
-    ErrorStatus*               error_status,
-    optional<TimeRange> const& search_range,
-    bool                       shallow_search) const
+SerializableCollection::find_clips(
+    ErrorStatus*                    error_status,
+    std::optional<TimeRange> const& search_range,
+    bool                            shallow_search) const
 {
-    return children_if<Clip>(error_status, search_range, shallow_search);
+    return find_children<Clip>(error_status, search_range, shallow_search);
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

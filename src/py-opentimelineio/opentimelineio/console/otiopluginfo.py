@@ -1,40 +1,15 @@
 #!/usr/bin/env python
 #
+# SPDX-License-Identifier: Apache-2.0
 # Copyright Contributors to the OpenTimelineIO project
-#
-# licensed under the apache license, version 2.0 (the "apache license")
-# with the following modification; you may not use this file except in
-# compliance with the apache license and the following modification to it:
-# section 6. trademarks. is deleted and replaced with:
-#
-# 6. trademarks. this license does not grant permission to use the trade
-#    names, trademarks, service marks, or product names of the licensor
-#    and its affiliates, except as required to comply with section 4(c) of
-#    the license and to reproduce the content of the notice file.
-#
-# you may obtain a copy of the apache license at
-#
-#     http://www.apache.org/licenses/license-2.0
-#
-# unless required by applicable law or agreed to in writing, software
-# distributed under the apache license with the above modification is
-# distributed on an "as is" basis, without warranties or conditions of any
-# kind, either express or implied. see the apache license for the specific
-# language governing permissions and limitations under the apache license.
-#
 
 """Print information about the OTIO plugin ecosystem."""
 
 import argparse
 import fnmatch
 import textwrap
-import opentimelineio as otio
 
-# on some python interpreters, pkg_resources is not available
-try:
-    import pkg_resources
-except ImportError:
-    pkg_resources = None
+import opentimelineio as otio
 
 OTIO_PLUGIN_TYPES = ['all'] + otio.plugins.manifest.OTIO_PLUGIN_TYPES
 
@@ -88,7 +63,7 @@ def _parsed_args():
         default=False,
         action="store_true",
         help=(
-            "Print the otio and pkg_resource installed plugin version "
+            "Print the otio and installed plugin package version "
             "information to the commandline."
         ),
     )
@@ -100,12 +75,21 @@ def _supported_features_formatted(feature_map, _):
     if feature_map:
         print("    explicit supported features:")
     for thing, args in feature_map.items():
+        # skip hooks, they are treated separately, see below
+        if thing == "hooks":
+            continue
         print("      {} args: {}".format(thing, args['args']))
+
+    # check if there are any adapter specific-hooks implemented
+    adapter_hook_names = feature_map.get("hooks", [])
+    if adapter_hook_names:
+        print("      adapter hooks: {}".format(adapter_hook_names))
+
     extra_features = []
     for kind in ["read", "write"]:
         if (
-            "{}_from_string".format(kind) in feature_map
-            and "{}_from_file".format(kind) not in feature_map
+            f"{kind}_from_string" in feature_map
+            and f"{kind}_from_file" not in feature_map
         ):
             extra_features.append(
                 "{0}_from_file (calls: {0}_from_string)".format(kind)
@@ -114,13 +98,13 @@ def _supported_features_formatted(feature_map, _):
     if extra_features:
         print("    implicit supported features:")
         for feat in extra_features:
-            print("      {}".format(feat))
+            print(f"      {feat}")
 
 
 def _schemadefs_formatted(feature_map, args):
     print("    SchemaDefs:")
     for sd in feature_map.keys():
-        print("      {}".format(sd))
+        print(f"      {sd}")
         _docs_formatted(feature_map[sd]['doc'], args, indent=8)
 
 
@@ -183,7 +167,7 @@ def _print_field(key, val, **args):
         _FORMATTER[key](val, args)
         return
 
-    print("    {}: {}".format(key, val))
+    print(f"    {key}: {val}")
 
 
 def main():
@@ -201,23 +185,18 @@ def main():
 
     # print version information to the shell
     if args.version:
-        print("OpenTimelineIO version: {}".format(otio.__version__))
+        print(f"OpenTimelineIO version: {otio.__version__}")
 
-        if pkg_resources:
-            pkg_resource_plugins = list(
-                pkg_resources.iter_entry_points("opentimelineio.plugins")
-            )
-            if pkg_resource_plugins:
-                print("Plugins from pkg_resources:")
-                for plugin in pkg_resource_plugins:
-                    print("   {}".format(plugin.dist))
-            else:
-                print("No pkg_resource plugins installed.")
+        entry_points = otio.plugins.manifest.plugin_entry_points()
+        if entry_points:
+            print("Plugins from installed packages:")
+            for plugin in entry_points:
+                print(f"   {plugin.dist.name} {plugin.dist.version}")
 
     # list the loaded manifests
     print("Manifests loaded:")
     for mf in active_plugin_manifest.source_files:
-        print("  {}".format(mf))
+        print(f"  {mf}")
 
     for pt in plugin_types:
         # hooks have special code (see below)
@@ -226,7 +205,7 @@ def main():
 
         # header
         print("")
-        print("{}:".format(pt))
+        print(f"{pt}:")
 
         # filter plugins by the patterns passed in on the command line
         plugin_by_type = getattr(active_plugin_manifest, pt)
@@ -240,7 +219,7 @@ def main():
             print("    (none found)")
 
         for plug in plugins:
-            print("  {}".format(plug.name))
+            print(f"  {plug.name}")
 
             try:
                 info = plug.plugin_info_map()
@@ -273,9 +252,9 @@ def main():
             args.plugpattern
         )
         for hookname in hooknames:
-            print("  {}".format(hookname))
+            print(f"  {hookname}")
             for hook_script in active_plugin_manifest.hooks[hookname]:
-                print("    {}".format(hook_script))
+                print(f"    {hook_script}")
             if not active_plugin_manifest.hooks[hookname]:
                 print("    (no hook scripts attached)")
 

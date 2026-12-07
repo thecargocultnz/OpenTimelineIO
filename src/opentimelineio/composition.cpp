@@ -1,18 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Contributors to the OpenTimelineIO project
+
 #include "opentimelineio/composition.h"
+#include "opentimelineio/clip.h"
 #include "opentimelineio/vectorIndexing.h"
 
 #include <assert.h>
 #include <set>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Composition::Composition(
-    std::string const&          name,
-    optional<TimeRange> const&  source_range,
-    AnyDictionary const&        metadata,
-    std::vector<Effect*> const& effects,
-    std::vector<Marker*> const& markers)
-    : Parent(name, source_range, metadata, effects, markers)
+    std::string const&              name,
+    std::optional<TimeRange> const& source_range,
+    AnyDictionary const&            metadata,
+    std::vector<Effect*> const&     effects,
+    std::vector<Marker*> const&     markers,
+    std::optional<Color> const&     color)
+    : Parent(
+          name,
+          source_range,
+          metadata,
+          effects,
+          markers,
+          /*enabled*/ true,
+          color)
 {}
 
 Composition::~Composition()
@@ -41,7 +53,8 @@ Composition::clear_children()
 
 bool
 Composition::set_children(
-    std::vector<Composable*> const& children, ErrorStatus* error_status)
+    std::vector<Composable*> const& children,
+    ErrorStatus*                    error_status)
 {
     for (auto child: children)
     {
@@ -67,7 +80,9 @@ Composition::set_children(
 
 bool
 Composition::insert_child(
-    int index, Composable* child, ErrorStatus* error_status)
+    int          index,
+    Composable*  child,
+    ErrorStatus* error_status)
 {
     if (child->parent())
     {
@@ -158,6 +173,26 @@ Composition::remove_child(int index, ErrorStatus* error_status)
     return true;
 }
 
+int
+Composition::index_of_child(Composable const* child, ErrorStatus* error_status)
+    const
+{
+    for (size_t i = 0; i < _children.size(); i++)
+    {
+        if (_children[i] == child)
+        {
+            return int(i);
+        }
+    }
+
+    if (error_status)
+    {
+        *error_status                = ErrorStatus::NOT_A_CHILD_OF;
+        error_status->object_details = this;
+    }
+    return -1;
+}
+
 bool
 Composition::read_from(Reader& reader)
 {
@@ -201,39 +236,34 @@ Composition::is_parent_of(Composable const* other) const
     return false;
 }
 
-std::pair<optional<RationalTime>, optional<RationalTime>>
+std::pair<std::optional<RationalTime>, std::optional<RationalTime>>
 Composition::handles_of_child(
-    Composable const* /* child */, ErrorStatus* /* error_status */) const
+    Composable const* /* child */,
+    ErrorStatus* /* error_status */) const
 {
-    return std::make_pair(optional<RationalTime>(), optional<RationalTime>());
-}
-
-int
-Composition::_index_of_child(
-    Composable const* child, ErrorStatus* error_status) const
-{
-    for (size_t i = 0; i < _children.size(); i++)
-    {
-        if (_children[i] == child)
-        {
-            return int(i);
-        }
-    }
-
-    if (error_status)
-    {
-        *error_status                = ErrorStatus::NOT_A_CHILD_OF;
-        error_status->object_details = this;
-    }
-    return -1;
+    return std::make_pair(
+        std::optional<RationalTime>(),
+        std::optional<RationalTime>());
 }
 
 std::vector<Composition*>
 Composition::_path_from_child(
-    Composable const* child, ErrorStatus* error_status) const
+    Composable const* child,
+    ErrorStatus*      error_status) const
 {
     auto                      current = child->parent();
-    std::vector<Composition*> parents{ current };
+    std::vector<Composition*> parents;
+
+    if (!current)
+    {
+        if (error_status)
+        {
+            *error_status                = ErrorStatus::NOT_DESCENDED_FROM;
+            error_status->object_details = this;
+        }
+        return parents;
+    }
+    parents.push_back(current);
 
     while (current != this)
     {
@@ -254,8 +284,8 @@ Composition::_path_from_child(
 }
 
 TimeRange
-Composition::range_of_child_at_index(
-    int /* index */, ErrorStatus* error_status) const
+Composition::range_of_child_at_index(int /* index */, ErrorStatus* error_status)
+    const
 {
     if (error_status)
     {
@@ -266,7 +296,8 @@ Composition::range_of_child_at_index(
 
 TimeRange
 Composition::trimmed_range_of_child_at_index(
-    int /* index */, ErrorStatus* error_status) const
+    int /* index */,
+    ErrorStatus* error_status) const
 {
     if (error_status)
     {
@@ -287,23 +318,23 @@ Composition::range_of_all_children(ErrorStatus* error_status) const
 
 // XXX should have reference_space argument or something
 TimeRange
-Composition::range_of_child(
-    Composable const* child, ErrorStatus* error_status) const
+Composition::range_of_child(Composable const* child, ErrorStatus* error_status)
+    const
 {
     auto parents = _path_from_child(child, error_status);
-    if (is_error(error_status))
+    if (parents.empty() || is_error(error_status))
     {
         return TimeRange();
     }
 
-    Composition const*  reference_space = this; // XXX
-    optional<TimeRange> result_range;
-    auto                current = child;
+    Composition const*       reference_space = this; // XXX
+    std::optional<TimeRange> result_range;
+    auto                     current = child;
 
     assert(!parents.empty());
     for (auto parent: parents)
     {
-        auto index = parent->_index_of_child(current, error_status);
+        const int index = parent->index_of_child(current, error_status);
         if (is_error(error_status))
         {
             return TimeRange();
@@ -329,30 +360,32 @@ Composition::range_of_child(
         current = parent;
     }
 
-    return (reference_space != this)
-               ? transformed_time_range(
-                     *result_range, reference_space, error_status)
-               : *result_range;
+    return (reference_space != this) ? transformed_time_range(
+                                           *result_range,
+                                           reference_space,
+                                           error_status)
+                                     : *result_range;
 }
 
 // XXX should have reference_space argument or something
-optional<TimeRange>
+std::optional<TimeRange>
 Composition::trimmed_range_of_child(
-    Composable const* child, ErrorStatus* error_status) const
+    Composable const* child,
+    ErrorStatus*      error_status) const
 {
     auto parents = _path_from_child(child, error_status);
-    if (is_error(error_status))
+    if (parents.empty() || is_error(error_status))
     {
         return TimeRange();
     }
 
-    optional<TimeRange> result_range;
-    auto                current = child;
+    std::optional<TimeRange> result_range;
+    auto                     current = child;
 
     assert(!parents.empty());
     for (auto parent: parents)
     {
-        auto index = parent->_index_of_child(current, error_status);
+        const int index = parent->index_of_child(current, error_status);
         if (is_error(error_status))
         {
             return TimeRange();
@@ -375,6 +408,7 @@ Composition::trimmed_range_of_child(
         result_range = TimeRange(
             result_range->start_time() + parent_range.start_time(),
             result_range->duration());
+        current = parent;
     }
 
     if (!source_range())
@@ -386,16 +420,16 @@ Composition::trimmed_range_of_child(
         std::max(source_range()->start_time(), result_range->start_time());
     if (new_start_time > result_range->end_time_exclusive())
     {
-        return nullopt;
+        return std::nullopt;
     }
 
     auto new_duration = std::min(
                             result_range->end_time_exclusive(),
-                            source_range()->end_time_exclusive()) -
-                        new_start_time;
+                            source_range()->end_time_exclusive())
+                        - new_start_time;
     if (new_duration.value() < 0)
     {
-        return nullopt;
+        return std::nullopt;
     }
 
     return TimeRange(new_start_time, new_duration);
@@ -418,7 +452,7 @@ Composition::_children_at_time(RationalTime t, ErrorStatus* error_status) const
     return result;
 }
 
-optional<TimeRange>
+std::optional<TimeRange>
 Composition::trim_child_range(TimeRange child_range) const
 {
     if (!source_range())
@@ -433,19 +467,21 @@ Composition::trim_child_range(TimeRange child_range) const
 
     if (past_end_time || before_start_time)
     {
-        return nullopt;
+        return std::nullopt;
     }
 
     if (child_range.start_time() < sr.start_time())
     {
         child_range = TimeRange::range_from_start_end_time(
-            sr.start_time(), child_range.end_time_exclusive());
+            sr.start_time(),
+            child_range.end_time_exclusive());
     }
 
     if (child_range.end_time_exclusive() > sr.end_time_exclusive())
     {
         child_range = TimeRange::range_from_start_end_time(
-            child_range.start_time(), sr.end_time_exclusive());
+            child_range.start_time(),
+            sr.end_time_exclusive());
     }
 
     return child_range;
@@ -531,7 +567,9 @@ Composition::child_at_time(
     }
 
     result = composition.value->child_at_time(
-        child_search_time, error_status, shallow_search);
+        child_search_time,
+        error_status,
+        shallow_search);
     if (is_error(error_status))
     {
         return result;
@@ -541,7 +579,8 @@ Composition::child_at_time(
 
 std::vector<SerializableObject::Retainer<Composable>>
 Composition::children_in_range(
-    TimeRange const& search_range, ErrorStatus* error_status) const
+    TimeRange const& search_range,
+    ErrorStatus*     error_status) const
 {
     std::vector<Retainer<Composable>> children;
 
@@ -593,8 +632,8 @@ Composition::_bisect_right(
     RationalTime const&                             tgt,
     std::function<RationalTime(Composable*)> const& key_func,
     ErrorStatus*                                    error_status,
-    optional<int64_t>                               lower_search_bound,
-    optional<int64_t>                               upper_search_bound) const
+    std::optional<int64_t>                          lower_search_bound,
+    std::optional<int64_t>                          upper_search_bound) const
 {
     if (*lower_search_bound < 0)
     {
@@ -608,7 +647,7 @@ Composition::_bisect_right(
     }
     if (!upper_search_bound)
     {
-        upper_search_bound = optional<int64_t>(_children.size());
+        upper_search_bound = std::optional<int64_t>(_children.size());
     }
     int64_t midpoint_index = 0;
     while (*lower_search_bound < *upper_search_bound)
@@ -634,8 +673,8 @@ Composition::_bisect_left(
     RationalTime const&                             tgt,
     std::function<RationalTime(Composable*)> const& key_func,
     ErrorStatus*                                    error_status,
-    optional<int64_t>                               lower_search_bound,
-    optional<int64_t>                               upper_search_bound) const
+    std::optional<int64_t>                          lower_search_bound,
+    std::optional<int64_t>                          upper_search_bound) const
 {
     if (*lower_search_bound < 0)
     {
@@ -649,7 +688,7 @@ Composition::_bisect_left(
     }
     if (!upper_search_bound)
     {
-        upper_search_bound = optional<int64_t>(_children.size());
+        upper_search_bound = std::optional<int64_t>(_children.size());
     }
     int64_t midpoint_index = 0;
     while (*lower_search_bound < *upper_search_bound)
@@ -670,4 +709,33 @@ Composition::_bisect_left(
     return *lower_search_bound;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+bool
+Composition::has_clips() const
+{
+    for (auto child: children())
+    {
+        if (dynamic_cast<Clip*>(child.value))
+        {
+            return true;
+        }
+        else if (auto child_comp = dynamic_cast<Composition*>(child.value))
+        {
+            if (child_comp->has_clips())
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::vector<SerializableObject::Retainer<Clip>>
+Composition::find_clips(
+    ErrorStatus*                    error_status,
+    std::optional<TimeRange> const& search_range,
+    bool                            shallow_search) const
+{
+    return find_children<Clip>(error_status, search_range, shallow_search);
+}
+
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS
