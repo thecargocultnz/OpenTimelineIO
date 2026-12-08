@@ -28,6 +28,7 @@ Quick Start
 
    tutorials/quickstart
    tutorials/otio-env-variables
+   tutorials/otiotool
 
 Tutorials
 ------------
@@ -36,6 +37,7 @@ Tutorials
    :caption: Tutorials
 
    tutorials/adapters
+   tutorials/ai-policy
    tutorials/architecture
    tutorials/contributing
    tutorials/feature-matrix

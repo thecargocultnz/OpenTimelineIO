@@ -40,6 +40,7 @@ parameters:
 ### Composition.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -50,6 +51,7 @@ parameters:
 ### Item.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -132,6 +134,7 @@ parameters:
 
 parameters:
 - *active_media_reference_key*
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -139,6 +142,15 @@ parameters:
 - *metadata*
 - *name*
 - *source_range*
+
+### Color.1
+
+parameters:
+- *a*
+- *b*
+- *g*
+- *name*
+- *r*
 
 ### Effect.1
 
@@ -169,6 +181,7 @@ parameters:
 ### Gap.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -211,7 +224,7 @@ parameters:
 - *name*
 - *time_scalar*
 
-### Marker.2
+### Marker.3
 
 parameters:
 - *color*
@@ -237,6 +250,7 @@ parameters:
 ### Stack.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *markers*
@@ -263,6 +277,7 @@ parameters:
 ### Track.1
 
 parameters:
+- *color*
 - *effects*
 - *enabled*
 - *kind*
@@ -274,6 +289,7 @@ parameters:
 ### Transition.1
 
 parameters:
+- *enabled*
 - *in_offset*
 - *metadata*
 - *name*

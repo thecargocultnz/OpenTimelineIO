@@ -4,7 +4,7 @@
 #include "opentimelineio/composable.h"
 #include "opentimelineio/composition.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Composable::Composable(std::string const& name, AnyDictionary const& metadata)
     : Parent(name, metadata)
@@ -77,8 +77,11 @@ Composable::duration(ErrorStatus* error_status) const
 std::optional<IMATH_NAMESPACE::Box2d>
 Composable::available_image_bounds(ErrorStatus* error_status) const
 {
-    *error_status = ErrorStatus::NOT_IMPLEMENTED;
+    if (error_status)
+    {
+        *error_status = ErrorStatus::NOT_IMPLEMENTED;
+    }
     return std::optional<IMATH_NAMESPACE::Box2d>();
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

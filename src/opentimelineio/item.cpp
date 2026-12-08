@@ -8,7 +8,7 @@
 
 #include <assert.h>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Item::Item(
     std::string const&              name,
@@ -16,11 +16,13 @@ Item::Item(
     AnyDictionary const&            metadata,
     std::vector<Effect*> const&     effects,
     std::vector<Marker*> const&     markers,
-    bool                            enabled)
+    bool                            enabled,
+    std::optional<Color> const&     color)
     : Parent(name, metadata)
     , _source_range(source_range)
     , _effects(effects.begin(), effects.end())
     , _markers(markers.begin(), markers.end())
+    , _color(color)
     , _enabled(enabled)
 {}
 
@@ -85,10 +87,14 @@ Item::visible_range(ErrorStatus* error_status) const
 std::optional<TimeRange>
 Item::trimmed_range_in_parent(ErrorStatus* error_status) const
 {
-    if (!parent() && error_status)
+    if (!parent())
     {
-        *error_status                = ErrorStatus::NOT_A_CHILD;
-        error_status->object_details = this;
+        if (error_status)
+        {
+            *error_status                = ErrorStatus::NOT_A_CHILD;
+            error_status->object_details = this;
+        }
+        return std::nullopt;
     }
 
     return parent()->trimmed_range_of_child(this, error_status);
@@ -97,10 +103,14 @@ Item::trimmed_range_in_parent(ErrorStatus* error_status) const
 TimeRange
 Item::range_in_parent(ErrorStatus* error_status) const
 {
-    if (!parent() && error_status)
+    if (!parent())
     {
-        *error_status                = ErrorStatus::NOT_A_CHILD;
-        error_status->object_details = this;
+        if (error_status)
+        {
+            *error_status                = ErrorStatus::NOT_A_CHILD;
+            error_status->object_details = this;
+        }
+        return TimeRange();
     }
 
     return parent()->range_of_child(this, error_status);
@@ -176,6 +186,7 @@ Item::read_from(Reader& reader)
            && reader.read_if_present("effects", &_effects)
            && reader.read_if_present("markers", &_markers)
            && reader.read_if_present("enabled", &_enabled)
+           && reader.read_if_present("color", &_color)
            && Parent::read_from(reader);
 }
 
@@ -187,6 +198,7 @@ Item::write_to(Writer& writer) const
     writer.write("effects", _effects);
     writer.write("markers", _markers);
     writer.write("enabled", _enabled);
+    writer.write("color", _color);
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

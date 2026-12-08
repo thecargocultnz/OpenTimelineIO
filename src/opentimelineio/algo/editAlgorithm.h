@@ -5,7 +5,8 @@
 
 #include "opentimelineio/composition.h"
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION { namespace algo {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
+namespace algo {
 
 //! Enum used by 3/4 Point Edit (aka. as fill)
 enum class ReferencePoint
@@ -35,10 +36,10 @@ enum class ReferencePoint
 //
 // If overwrite range starts before A and partially overlaps it, C is
 // added at the beginning and A is partitioned.
-//            
+//
 // If overwrite range starts and ends before A, a gap hole is filled with
 // fill_template.
-void overwrite(
+OTIO_API void overwrite(
     Item*            item,
     Composition*     composition,
     TimeRange const& range,
@@ -62,7 +63,7 @@ void overwrite(
 // If A and B's length is L1 and C's length is L2, the end result is L1 + L2.
 // A is split.
 //
-void insert(
+OTIO_API void insert(
     Item* const         item,
     Composition*        composition,
     RationalTime const& time,
@@ -75,7 +76,7 @@ void insert(
 //
 // |    A    | B | C |  ->  |  A  |FILL| B | C |
 //        <--*
-//            
+//
 //          item = Item to apply trim to (usually a clip)
 //      delta_in = RationalTime that the item's source_range().start_time()
 //                 will be adjusted by
@@ -83,12 +84,12 @@ void insert(
 //                 source_range().end_time_exclusive() will be adjusted by
 // fill_template = item to fill in (usually a gap),
 //                 when time > composition's time.
-//            
+//
 // Do not affect other clips.
 // Fill now-"empty" time with gap or template
 // Unless item is meeting a Gap, then, existing Gap's duration will be augmented
-//    
-void trim(
+//
+OTIO_API void trim(
     Item*               item,
     RationalTime const& delta_in,
     RationalTime const& delta_out,
@@ -101,7 +102,7 @@ void trim(
 //   ^
 // composition = usually a track item.
 //        time = time to slice at.
-void slice(
+OTIO_API void slice(
     Composition*        composition,
     RationalTime const& time,
     bool const          remove_transitions = true,
@@ -115,11 +116,11 @@ void slice(
 //
 //          item = item to slip (usually a clip)
 //         delta = +/- rational time to slip the item by.
-//            
+//
 // Do not affect item duration.
 // Do not affect surrounding items.
 // Clamp to available_range of media (if available)
-void slip(Item* item, RationalTime const& delta);
+OTIO_API void slip(Item* item, RationalTime const& delta);
 
 //
 // Slide an item start_time by + or -, adjusting the previous item's duration.
@@ -133,20 +134,20 @@ void slip(Item* item, RationalTime const& delta);
 //
 // If item is the first clip, it does nothing.
 //
-void slide(Item* item, RationalTime const& delta);
+OTIO_API void slide(Item* item, RationalTime const& delta);
 
 //
 // Adjust a source_range without affecting any other items.
 //
 // |   A   |   B   |  ->  | A |  B  |FILL|
 //      <--*
-//            
+//
 //      item = Item to apply ripple to (usually a clip)
 //  delta_in = RationalTime that the item's source_range().start_time()
 //             will be adjusted by
 // delta_out = RationalTime that the item's
 //             source_range().end_time_exclusive() will be adjusted by
-void ripple(
+OTIO_API void ripple(
     Item*               item,
     RationalTime const& delta_in,
     RationalTime const& delta_out,
@@ -162,13 +163,13 @@ void ripple(
 //
 // |   A   |   B   |  ->  | A |  B      |
 //      <--*
-//            
+//
 //      item = Item to apply roll to (usually a clip)
 //  delta_in = RationalTime that the item's source_range().start_time()
 //             will be adjusted by
 // delta_out = RationalTime that the item's
 //             source_range().end_time_exclusive() will be adjusted by
-void roll(
+OTIO_API void roll(
     Item*               item,
     RationalTime const& delta_in,
     RationalTime const& delta_out,
@@ -186,16 +187,16 @@ void roll(
 // reference_point = For 4 point editing, the reference point dictates what
 //                   transform to use when running the fill.
 //
-void fill(
+OTIO_API void fill(
     Item*                item,
     Composition*         track,
     RationalTime const&  track_time,
     ReferencePoint const reference_point = ReferencePoint::Source,
-    ErrorStatus*         error_status = nullptr);
+    ErrorStatus*         error_status    = nullptr);
 
 //
 // Remove item(s) at a time and fill them, optionally with a gap.
-//            
+//
 // | A | C | B |  ->  | A |GAP| B |
 //       ^
 //       |
@@ -207,11 +208,11 @@ void fill(
 //
 // if fill is not set, A and B become concatenated, with no fill.
 //
-void remove(
+OTIO_API void remove(
     Composition*        composition,
     RationalTime const& time,
-    bool         const  fill = true,
+    bool const          fill          = true,
     Item*               fill_template = nullptr,
-    ErrorStatus*        error_status = nullptr);
+    ErrorStatus*        error_status  = nullptr);
 
-}}} // namespace opentimelineio::OPENTIMELINEIO_VERSION::algo
+}}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS::algo

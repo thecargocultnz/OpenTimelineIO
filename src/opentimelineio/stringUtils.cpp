@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Contributors to the OpenTimelineIO project
 
+#include "stringUtils.h"
+
 #include "opentimelineio/serializableObject.h"
 #include <cstdlib>
 #include <memory>
 #include <typeinfo>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 std::string
 type_name_for_error_message(std::type_info const& t)
@@ -66,4 +68,4 @@ split_schema_string(
     }
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

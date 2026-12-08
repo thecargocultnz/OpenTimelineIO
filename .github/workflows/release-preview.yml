@@ -25,10 +25,13 @@ jobs:
     if: ${{github.event.inputs.create-new-branch && github.event.inputs.create-new-branch == 'true' && !startsWith(github.ref,'refs/heads/release/')}}
     name: Release Branch
     runs-on: ubuntu-latest
+    permissions:
+      # Push the new release branch
+      contents: write
     outputs:
       branch-name: ${{ steps.get-branch-name.outputs.branch-name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - name: Create Branch
         shell: bash
@@ -46,10 +49,14 @@ jobs:
     if: ${{ always() }}
     name: Release Preview
     runs-on: ubuntu-latest
+    permissions:
+      # Create or update the draft release, from the merged pull requests
+      contents: write
+      pull-requests: read
     steps:
       - name: Draft or Update a Release
         # https://github.com/release-drafter/release-drafter
-        uses: release-drafter/release-drafter@v5
+        uses: release-drafter/release-drafter@139054aeaa9adc52ab36ddf67437541f039b88e2 # v7.1.1
         id: draft-release
         with:
           publish: false
@@ -59,7 +66,7 @@ jobs:
 
       - name: Convert Github markdown to Slack markdown syntax
         # https://github.com/LoveToKnow/slackify-markdown-action
-        uses: LoveToKnow/slackify-markdown-action@v1.0.0
+        uses: LoveToKnow/slackify-markdown-action@698a1d4d0ff1794152a93c03ee8ca5e03a310d4e # v1.1.1
         if: ${{ github.event.inputs.notify == 'true' }}
         id: slack-markdown
         with:
@@ -70,7 +77,7 @@ jobs:
 
       - name: 'Slack Notification to ##opentimelineio'
         # https://github.com/rtCamp/action-slack-notify
-        uses: rtCamp/action-slack-notify@v2
+        uses: rtCamp/action-slack-notify@e31e87e03dd19038e411e38ae27cbad084a90661 # v2
         if: ${{ github.event.inputs.notify == 'true' }}
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_RELEASES_URL }}

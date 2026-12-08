@@ -8,15 +8,23 @@
 #include <assert.h>
 #include <set>
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 Composition::Composition(
     std::string const&              name,
     std::optional<TimeRange> const& source_range,
     AnyDictionary const&            metadata,
     std::vector<Effect*> const&     effects,
-    std::vector<Marker*> const&     markers)
-    : Parent(name, source_range, metadata, effects, markers)
+    std::vector<Marker*> const&     markers,
+    std::optional<Color> const&     color)
+    : Parent(
+          name,
+          source_range,
+          metadata,
+          effects,
+          markers,
+          /*enabled*/ true,
+          color)
 {}
 
 Composition::~Composition()
@@ -244,7 +252,18 @@ Composition::_path_from_child(
     ErrorStatus*      error_status) const
 {
     auto                      current = child->parent();
-    std::vector<Composition*> parents{ current };
+    std::vector<Composition*> parents;
+
+    if (!current)
+    {
+        if (error_status)
+        {
+            *error_status                = ErrorStatus::NOT_DESCENDED_FROM;
+            error_status->object_details = this;
+        }
+        return parents;
+    }
+    parents.push_back(current);
 
     while (current != this)
     {
@@ -303,7 +322,7 @@ Composition::range_of_child(Composable const* child, ErrorStatus* error_status)
     const
 {
     auto parents = _path_from_child(child, error_status);
-    if (is_error(error_status))
+    if (parents.empty() || is_error(error_status))
     {
         return TimeRange();
     }
@@ -355,7 +374,7 @@ Composition::trimmed_range_of_child(
     ErrorStatus*      error_status) const
 {
     auto parents = _path_from_child(child, error_status);
-    if (is_error(error_status))
+    if (parents.empty() || is_error(error_status))
     {
         return TimeRange();
     }
@@ -389,6 +408,7 @@ Composition::trimmed_range_of_child(
         result_range = TimeRange(
             result_range->start_time() + parent_range.start_time(),
             result_range->duration());
+        current = parent;
     }
 
     if (!source_range())
@@ -709,4 +729,13 @@ Composition::has_clips() const
     return false;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+std::vector<SerializableObject::Retainer<Clip>>
+Composition::find_clips(
+    ErrorStatus*                    error_status,
+    std::optional<TimeRange> const& search_range,
+    bool                            shallow_search) const
+{
+    return find_children<Clip>(error_status, search_range, shallow_search);
+}
+
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

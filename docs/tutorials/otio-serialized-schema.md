@@ -29,24 +29,23 @@ changes.  If it needs to be updated and this file regenerated, run:
 ```
 Adapters convert between OTIO and other formats.
 
-    Note that this class is not subclassed by adapters. Rather, an adapter is
-    a python module that implements at least one of the following functions:
+Note that this class is not subclassed by adapters. Rather, an adapter is
+a python module that implements at least one of the following functions:
 
-    .. code-block:: python
+.. code-block:: python
 
-        write_to_string(input_otio)
-        write_to_file(input_otio, filepath) (optionally inferred)
-        read_from_string(input_str)
-        read_from_file(filepath) (optionally inferred)
+    write_to_string(input_otio)
+    write_to_file(input_otio, filepath) (optionally inferred)
+    read_from_string(input_str)
+    read_from_file(filepath) (optionally inferred)
 
-    ...as well as a small json file that advertises the features of the adapter
-    to OTIO.  This class serves as the wrapper around these modules internal
-    to OTIO.  You should not need to extend this class to create new adapters
-    for OTIO.
+...as well as a small json file that advertises the features of the adapter
+to OTIO.  This class serves as the wrapper around these modules internal
+to OTIO.  You should not need to extend this class to create new adapters
+for OTIO.
 
-    For more information: https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-
+For more information: https://opentimelineio.readthedocs.io/en/latest/tutorials/write-an-
 adapter.html. # noqa
-    
 ```
 
 parameters:
@@ -63,10 +62,8 @@ parameters:
 *documentation*:
 
 ```
-
 An object that can be composed within a :class:`~Composition` (such as :class:`~Track` or 
 :class:`.Stack`).
-
 ```
 
 parameters:
@@ -80,14 +77,13 @@ parameters:
 *documentation*:
 
 ```
-
 Base class for an :class:`~Item` that contains :class:`~Composable`\s.
 
 Should be subclassed (for example by :class:`.Track` and :class:`.Stack`), not used directly.
-
 ```
 
 parameters:
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *markers*: 
@@ -102,10 +98,11 @@ parameters:
 *documentation*:
 
 ```
-None
+An item in a timeline, with an optional source range, effects, and markers.
 ```
 
 parameters:
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *markers*: 
@@ -184,10 +181,8 @@ parameters:
 *documentation*:
 
 ```
-
 The RationalTime class represents a measure of time of :math:`rt.value/rt.rate` seconds.
 It can be rescaled into another :class:`~RationalTime`'s rate.
-
 ```
 
 parameters:
@@ -201,11 +196,9 @@ parameters:
 *documentation*:
 
 ```
-
 The TimeRange class represents a range in time. It encodes the start time and the duration,
 meaning that :meth:`end_time_inclusive` (last portion of a sample in the time range) and
 :meth:`end_time_exclusive` can be computed.
-
 ```
 
 parameters:
@@ -238,14 +231,13 @@ parameters:
 ```
 Defines an OTIO plugin Manifest.
 
-    This is considered an internal OTIO implementation detail.
+This is considered an internal OTIO implementation detail.
 
-    A manifest tracks a collection of plugins and enables finding them by name
-    or other features (in the case of adapters, what file suffixes they
-    advertise support for).
+A manifest tracks a collection of plugins and enables finding them by name
+or other features (in the case of adapters, what file suffixes they
+advertise support for).
 
-    For more information, consult the documentation.
-    
+For more information, consult the documentation.
 ```
 
 parameters:
@@ -264,8 +256,7 @@ parameters:
 
 ```
 A class of plugin that is encoded in a python module, exposed via a
-    manifest.
-    
+manifest.
 ```
 
 parameters:
@@ -281,15 +272,14 @@ parameters:
 *documentation*:
 
 ```
-
 A :class:`~Clip` is a segment of editable media (usually audio or video).
 
 Contains a :class:`.MediaReference` and a trim on that media reference.
-
 ```
 
 parameters:
 - *active_media_reference_key*: 
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *markers*: 
@@ -297,6 +287,61 @@ parameters:
 - *metadata*: 
 - *name*: 
 - *source_range*: 
+
+### Color.1
+
+*full module path*: `opentimelineio.schema.Color`
+
+*documentation*:
+
+```
+:class:`Color` is a definition of red, green, blue, and alpha double floating point values, allowing
+ conversion between different formats. To be considered interoperable, the sRGB transfer function 
+encoded values, ranging between zero and one, are expected to be accurate to within 1/255 of the 
+intended value. Round-trip conversions may not be guaranteed outside that. This Color class is meant
+ for use in user interface elements, like marker or clip coloring, NOT for image pixel content.
+        
+
+Sample Code:
+
+.. code-block:: python
+
+    import opentimelineio as otio
+
+    # Create a Red color
+    c = otio.core.Color.RED
+
+    # Convert it to hex
+    print(c.to_hex())                      #  #ff0000ff
+
+    # Create a colour from hex
+    d = otio.core.Color.from_hex("#FF5A5F")
+
+    # Convert it to an RGBA integer list
+    print(d.to_rgba_int_list())            # [255, 90, 95, 255] < Alpha defaults to 255 (opaque)
+    
+    
+```
+
+parameters:
+- *a*: The alpha (transparency) channel component of the color.  This value ranges from 0.0 (fully transparent) to 1.0 (fully opaque).
+- *b*: The blue channel component of the color.  This is an sRGB-encoded float, nominally 0.0 to 1.0.
+- *g*: The green channel component of the color.  This is an sRGB-encoded float, nominally 0.0 to 1.0.
+- *name*: Optional human-readable name for this color (for example, ``"Rausch"``).  Empty by default.
+
+Example:
+
+.. code-block:: json
+
+    {
+        "OTIO_SCHEMA": "Color.1",
+        "r": 1.0,
+        "g": 0.35,
+        "b": 0.37,
+        "a": 1.0,
+        "name": "Rausch"
+    }
+- *r*: The red channel component of the color.  This is an sRGB-encoded float, nominally 0.0 to 1.0.
 
 ### Effect.1
 
@@ -363,6 +408,7 @@ None
 ```
 
 parameters:
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *markers*: 
@@ -395,7 +441,6 @@ parameters:
 *documentation*:
 
 ```
-
 An ImageSequenceReference refers to a numbered series of single-frame image files. Each file can be 
 referred to by a URL generated by the :class:`~ImageSequenceReference`.
 
@@ -471,7 +516,6 @@ yield the first three target urls as:
 - ``file:///show/sequence/shot/sample_image_sequence.-0001.exr``
 - ``file:///show/sequence/shot/sample_image_sequence.0000.exr``
 - ``file:///show/sequence/shot/sample_image_sequence.0001.exr``
-
 ```
 
 parameters:
@@ -495,9 +539,7 @@ parameters:
 *documentation*:
 
 ```
-
 A time warp that applies a linear speed up or slow down across the entire clip.
-
 ```
 
 parameters:
@@ -511,24 +553,22 @@ parameters:
 Note that adjusting the time_scalar of a :class:`~LinearTimeWarp` does not affect the duration of the item this effect is attached to.
 Instead it affects the speed of the media displayed within that item.
 
-### Marker.2
+### Marker.3
 
 *full module path*: `opentimelineio.schema.Marker`
 
 *documentation*:
 
 ```
-
 A marker indicates a marked range of time on an item in a timeline, usually with a name, color or 
 other metadata.
 
 The marked range may have a zero duration. The marked range is in the owning item's time coordinate 
 system.
-
 ```
 
 parameters:
-- *color*: Color string for this marker (for example: 'RED'), based on the :class:`~Color` enum.
+- *color*: Color object assigned to this marker
 - *comment*: Optional comment for this marker.
 - *marked_range*: Range this marker applies to, relative to the :class:`.Item` this marker is attached to (e.g. the :class:`.Clip` or :class:`.Track` that owns this marker).
 - *metadata*: 
@@ -541,12 +581,10 @@ parameters:
 *documentation*:
 
 ```
-
 Represents media for which a concrete reference is missing.
 
 Note that a :class:`~MissingReference` may have useful metadata, even if the location of the media 
 is not known.
-
 ```
 
 parameters:
@@ -562,7 +600,6 @@ parameters:
 *documentation*:
 
 ```
-
 A container which can hold an ordered list of any serializable objects. Note that this is not a 
 :class:`.Composition` nor is it :class:`.Composable`.
 
@@ -573,7 +610,6 @@ a named collection.
 
 A :class:`~SerializableCollection` is useful for serializing multiple timelines, clips, or media 
 references to a single file.
-
 ```
 
 parameters:
@@ -591,6 +627,7 @@ None
 ```
 
 parameters:
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *markers*: 
@@ -641,6 +678,7 @@ None
 ```
 
 parameters:
+- *color*: 
 - *effects*: 
 - *enabled*: If true, an Item contributes to compositions. For example, when an audio/video clip is ``enabled=false`` the clip is muted/hidden.
 - *kind*: 
@@ -661,6 +699,7 @@ dissolve or wipe.
 ```
 
 parameters:
+- *enabled*: If true, a Transition contributes to compositions. For example, when a transition is ``enabled=false`` the transition is ignored and the adjacent clips are cut together with no transition.
 - *in_offset*: Amount of the previous clip this transition overlaps, exclusive.
 - *metadata*: 
 - *name*: 

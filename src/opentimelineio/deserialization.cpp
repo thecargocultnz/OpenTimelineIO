@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright Contributors to the OpenTimelineIO project
 
+#include "opentimelineio/deserialization.h"
+
 #include "opentime/rationalTime.h"
 #include "opentime/timeRange.h"
 #include "opentime/timeTransform.h"
+#include "opentimelineio/color.h"
 #include "opentimelineio/serializableObject.h"
 #include "opentimelineio/serializableObjectWithMetadata.h"
 #include "stringUtils.h"
@@ -24,7 +27,7 @@
 #    include <windows.h>
 #endif
 
-namespace opentimelineio { namespace OPENTIMELINEIO_VERSION {
+namespace opentimelineio { namespace OPENTIMELINEIO_VERSION_NS {
 
 class JSONDecoder : public OTIO_rapidjson::
                         BaseReaderHandler<OTIO_rapidjson::UTF8<>, JSONDecoder>
@@ -587,6 +590,15 @@ SerializableObject::Reader::_decode(_Resolver& resolver)
                    ? std::any(TimeRange(start_time, duration))
                    : std::any();
     }
+    else if (schema_name_and_version == "Color.1")
+    {
+        double      r, g, b, a;
+        std::string name;
+        return _fetch("name", &name) && _fetch("r", &r) && _fetch("g", &g)
+                       && _fetch("b", &b) && _fetch("a", &a)
+                   ? std::any(Color(r, g, b, a, name))
+                   : std::any();
+    }
     else if (schema_name_and_version == "TimeTransform.1")
     {
         RationalTime offset;
@@ -727,6 +739,12 @@ SerializableObject::Reader::read(std::string const& key, TimeRange* value)
 }
 
 bool
+SerializableObject::Reader::read(std::string const& key, Color* value)
+{
+    return _fetch(key, value);
+}
+
+bool
 SerializableObject::Reader::read(std::string const& key, TimeTransform* value)
 {
     return _fetch(key, value);
@@ -812,6 +830,14 @@ bool
 SerializableObject::Reader::read(
     std::string const&        key,
     std::optional<TimeRange>* value)
+{
+    return _read_optional(key, value);
+}
+
+bool
+SerializableObject::Reader::read(
+    std::string const&    key,
+    std::optional<Color>* value)
 {
     return _read_optional(key, value);
 }
@@ -961,4 +987,4 @@ deserialize_json_from_file(
     return true;
 }
 
-}} // namespace opentimelineio::OPENTIMELINEIO_VERSION
+}} // namespace opentimelineio::OPENTIMELINEIO_VERSION_NS

@@ -146,8 +146,10 @@ into a single directory named with a suffix of .otiod.
 - write_to_file:
   - input_otio
   - filepath
+  - relative_media_base_dir
   - media_policy
   - dryrun
+  - target_schema_versions
 
 
 
@@ -182,8 +184,10 @@ read on unix and windows platforms.
 - write_to_file:
   - input_otio
   - filepath
+  - relative_media_base_dir
   - media_policy
   - dryrun
+  - target_schema_versions
 
 
 
