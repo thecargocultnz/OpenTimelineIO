@@ -19,7 +19,6 @@ endforeach()
 
 list(APPEND
     tests_opentimelineio
-    test_bundle
     test_clip
     test_composition
     test_editAlgorithm
@@ -40,4 +39,11 @@ foreach(test ${tests_opentimelineio})
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endforeach()
 
-target_link_libraries(test_bundle ${OTIO_MINIZIP_TARGET})
+if(OTIO_OTIOZ_BUNDLE)
+    list(APPEND tests_opentimelineio test_bundle)
+    add_executable(test_bundle utils.h utils.cpp test_bundle.cpp)
+    target_link_libraries(test_bundle opentimelineio ${OTIO_MINIZIP_TARGET})
+    set_target_properties(test_bundle PROPERTIES FOLDER tests)
+    add_test(NAME test_bundle COMMAND test_bundle
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endif()

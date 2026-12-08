@@ -4,7 +4,6 @@
 set(OPENTIMELINEIO_HEADER_FILES
     anyDictionary.h
     anyVector.h
-    bundle.h
     color.h
     clip.h
     composable.h
@@ -42,7 +41,6 @@ set(OPENTIMELINEIO_HEADER_FILES
     version.h)
 
 add_library(opentimelineio ${OTIO_SHARED_OR_STATIC_LIB}
-    bundle.cpp
     color.cpp
     clip.cpp
     composable.cpp
@@ -92,9 +90,16 @@ else()
         PRIVATE "${PROJECT_SOURCE_DIR}/src/deps/rapidjson/include")
 endif()
 
+if(OTIO_OTIOZ_BUNDLE)
+    list(APPEND OPENTIMELINEIO_HEADER_FILES bundle.h)
+    target_sources(opentimelineio PRIVATE bundle.cpp)
+endif()
+
 target_link_libraries(opentimelineio
-    PUBLIC opentime Imath::Imath
-    PRIVATE ${OTIO_MINIZIP_TARGET})
+    PUBLIC opentime Imath::Imath)
+if(OTIO_OTIOZ_BUNDLE)
+    target_link_libraries(opentimelineio PRIVATE ${OTIO_MINIZIP_TARGET})
+endif()
 
 set_target_properties(opentimelineio PROPERTIES
     DEBUG_POSTFIX "${OTIO_DEBUG_POSTFIX}"
@@ -136,7 +141,7 @@ if(OTIO_CXX_INSTALL)
 
     set(OPENTIMELINEIO_INCLUDES ${OTIO_RESOLVED_CXX_INSTALL_DIR}/include)
 
-    if(NOT OTIO_FIND_MINIZIP_NG)
+    if(OTIO_OTIOZ_BUNDLE AND NOT OTIO_FIND_MINIZIP_NG)
         install(TARGETS ${OTIO_MINIZIP_LIB}
             EXPORT OpenTimelineIOTargets
             ARCHIVE DESTINATION "${OTIO_RESOLVED_CXX_DYLIB_INSTALL_DIR}"
@@ -145,8 +150,10 @@ if(OTIO_CXX_INSTALL)
     endif()
 
     set(OTIO_CONFIG_DEPENDENCIES "")
-    string(APPEND OTIO_CONFIG_DEPENDENCIES "find_dependency(ZLIB)\n")
-    if(OTIO_FIND_MINIZIP_NG)
+    if(OTIO_OTIOZ_BUNDLE)
+        string(APPEND OTIO_CONFIG_DEPENDENCIES "find_dependency(ZLIB)\n")
+    endif()
+    if(OTIO_OTIOZ_BUNDLE AND OTIO_FIND_MINIZIP_NG)
         string(APPEND OTIO_CONFIG_DEPENDENCIES "find_dependency(minizip-ng)\n")
     endif()
 
